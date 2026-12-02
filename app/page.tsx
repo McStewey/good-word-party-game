@@ -7,7 +7,7 @@ type Answer = { id: string; playerId: string; name: string; text: string; questi
 type Matchup = { id: string; prompt: string; playerIds: string[] };
 type Announcer = { name: string; icon: string; line: string };
 type Phase = "home" | "lobby" | "countdown" | "prompt" | "vote-intro" | "vote" | "reveal" | "scores" | "final";
-type GameState = { phase: Phase; room: string; players: Player[]; round: number; prompts: string[]; promptHistory: string[]; matchups: Matchup[]; assignments: Record<string, number[]>; questionCount: 1 | 2; activeQuestion: number; answers: Answer[]; votes: Record<string, string>; lastPoints: Record<string, number>; lastMedals?: Record<string, number[]>; announcer?: Announcer; highlights?: Answer[]; deadline?: number };
+type GameState = { phase: Phase; room: string; players: Player[]; round: number; prompts: string[]; promptHistory: string[]; matchups: Matchup[]; assignments: Record<string, number[]>; questionCount: 1 | 2; activeQuestion: number; answers: Answer[]; votes: Record<string, string>; lastPoints: Record<string, number>; lastMedals?: Record<string, number[]>; announcer?: Announcer; highlights?: Answer[]; callback?: string; deadline?: number };
 type PeerConnection = { peer: string; open: boolean; send: (data: unknown) => void; on: (event: string, cb: (data?: any) => void) => void; close: () => void };
 type PeerInstance = { id: string; on: (event: string, cb: (data?: any) => void) => void; connect: (id: string) => PeerConnection; destroy: () => void };
 
@@ -294,6 +294,15 @@ const FINAL_LASH_PROMPTS = [
   "FREEZE FRAME: A dinosaur cautiously enters a grocery store and asks: ____."
 ];
 
+const CALLBACK_PROMPTS = [
+  "At the church potluck, what happened right before someone said this?",
+  "On the youth group bus, what happened right before someone said this?",
+  "At the talent show, what happened right before someone said this?",
+  "At a family game night, what happened right before someone said this?",
+];
+const CALLBACK_PREFIX = "SECOND HELPING: ";
+const ROUND_NAMES = ["Warm-up", "Punchlines", "Final Blessing"];
+
 const WARMUP_PROMPTS = [
   "The church potluck added a new rule: ____.",
   "The fellowship hall vending machine only accepts ____.",
@@ -312,7 +321,7 @@ const SAFETY_QUIPS = ["I was counting the camels.", "Ask me after the potluck.",
 
 const COLORS = ["#ff6b5e", "#f3b43f", "#55c7a6", "#6f86ff", "#d36bec", "#ff8d4d"];
 const BIBLE_BADGES = ["🛶", "🐑", "🐟", "🕊️", "🌈", "⭐", "🪨", "🏺"];
-const GAME_VERSION = "2026.12.01.2";
+const GAME_VERSION = "2026.12.01.3";
 const clean = (value: string, max = 80) => value.replace(/[<>]/g, "").trim().slice(0, max);
 const makeRoom = () => Array.from({ length: 6 }, () => "ABCDEFGHJKLMNPQRSTUVWXYZ23456789"[Math.floor(Math.random() * 32)]).join("");
 const peerId = (room: string) => `amen-party-${room.toLowerCase()}`;
@@ -328,7 +337,7 @@ function normalizeState(raw: any): GameState {
     matchups: Array.isArray(raw?.matchups) ? raw.matchups : prompts.map((prompt, index) => ({ id: `legacy-${index}`, prompt, playerIds: players.map(p => p.id) })),
     assignments: raw?.assignments && typeof raw.assignments === "object" ? raw.assignments : Object.fromEntries(players.map(p => [p.id, fallbackIndexes])),
     questionCount, activeQuestion: Number(raw?.activeQuestion) || 0,
-    answers: Array.isArray(raw?.answers) ? raw.answers : [], votes: raw?.votes && typeof raw.votes === "object" ? raw.votes : {}, lastPoints: raw?.lastPoints && typeof raw.lastPoints === "object" ? raw.lastPoints : {}, highlights: Array.isArray(raw?.highlights) ? raw.highlights : [], lastMedals: raw?.lastMedals && typeof raw.lastMedals === "object" ? raw.lastMedals : {}, deadline: raw?.deadline,
+    answers: Array.isArray(raw?.answers) ? raw.answers : [], votes: raw?.votes && typeof raw.votes === "object" ? raw.votes : {}, lastPoints: raw?.lastPoints && typeof raw.lastPoints === "object" ? raw.lastPoints : {}, callback: typeof raw?.callback === "string" ? raw.callback : undefined, highlights: Array.isArray(raw?.highlights) ? raw.highlights : [], lastMedals: raw?.lastMedals && typeof raw.lastMedals === "object" ? raw.lastMedals : {}, deadline: raw?.deadline,
   };
 }
 
@@ -598,13 +607,14 @@ export default function Home() {
     setStatus("");
     const nextRoundNumber = source.round + 1;
     if (nextRoundNumber === 1 || nextRoundNumber === 3 || source.players.length === 3) {
-      const pool = nextRoundNumber === 1 ? WARMUP_PROMPTS : nextRoundNumber === 3 ? FINAL_LASH_PROMPTS : PROMPT_LIBRARY;
+      const callback = nextRoundNumber === 3 ? source.highlights?.at(-1)?.text : undefined;
+      const pool = callback ? CALLBACK_PROMPTS.map(prompt => CALLBACK_PREFIX + prompt) : nextRoundNumber === 1 ? WARMUP_PROMPTS : nextRoundNumber === 3 ? FINAL_LASH_PROMPTS : PROMPT_LIBRARY;
       const fresh = pool.filter(item => !source.promptHistory.includes(item));
       const choices = fresh.length ? fresh : pool;
       const prompt = choices[Math.floor(Math.random() * choices.length)];
       const assignments = Object.fromEntries(source.players.map(p => [p.id, [0]]));
       const matchups = [{ id: "shared-" + nextRoundNumber, prompt, playerIds: source.players.map(p => p.id) }];
-      broadcast({ ...source, phase: "countdown", round: nextRoundNumber, prompts: [prompt], promptHistory: [...source.promptHistory, prompt].slice(-25), matchups, assignments, questionCount: 1, activeQuestion: 0, answers: [], votes: {}, lastPoints: {}, lastMedals: {}, announcer: undefined, deadline: Date.now() + (nextRoundNumber === 1 ? 1000 : 2500) });
+      broadcast({ ...source, phase: "countdown", round: nextRoundNumber, callback, prompts: [prompt], promptHistory: [...source.promptHistory, prompt].slice(-25), matchups, assignments, questionCount: 1, activeQuestion: 0, answers: [], votes: {}, lastPoints: {}, lastMedals: {}, announcer: undefined, deadline: Date.now() + (nextRoundNumber === 1 ? 1800 : nextRoundNumber === 3 ? 8500 : 2500) });
       return;
     }
     const shuffled = [...source.players];
@@ -687,7 +697,7 @@ export default function Home() {
     if (current.phase !== "final") return;
     broadcast({ ...current, phase: "lobby", round: 0, players: current.players.map(player => ({ ...player, score: 0 })),
       prompts: [], matchups: [], assignments: {}, activeQuestion: 0, answers: [], votes: {},
-      lastPoints: {}, lastMedals: {}, highlights: [], announcer: undefined, deadline: undefined });
+      lastPoints: {}, lastMedals: {}, highlights: [], callback: undefined, announcer: undefined, deadline: undefined });
   }
   function holdReveal() {
     const current = stateRef.current;
@@ -720,19 +730,19 @@ export default function Home() {
 function HostView({ state, players, status, onStart, onVote, onNext, onHold, onRematch }: { state: GameState; players: Player[]; status: string; onStart: () => void; onVote: () => void; onNext: () => void; onHold: () => void; onRematch: () => void }) {
   const outsideVoters = eligibleVoters(state);
   const expectedVotes = state.round === 3 ? state.players.reduce((total, player) => total + availableMedals(state, player.id), 0) : outsideVoters.length;
-  return <main className="game host"><header className="gameHeader"><div className="brand"><span className="spark">✦</span> GOOD WORD</div><div className="roomPill">JOIN AT THIS SITE · CODE <b>{state.room}</b></div></header>
+  return <main className="game host" data-round={state.round}><header className="gameHeader"><div className="brand"><span className="spark">✦</span> GOOD WORD</div><div className="roomPill">JOIN AT THIS SITE · CODE <b>{state.room}</b></div></header>
     {state.round > 0 && <RoundProgress round={state.round} />}
     {state.phase === "lobby" && <section className="center"><div className="eyebrow">THE FLOCK IS GATHERING</div><h2>Room <em>{state.room}</em></h2><p>Players join with the room code and their name.</p><div className="playerGrid">{players.map((p,i) => <div className="playerChip" key={p.id} style={{"--chip":COLORS[i%COLORS.length]} as React.CSSProperties}><i>{BIBLE_BADGES[i%BIBLE_BADGES.length]}</i>{p.name}</div>)}{players.length === 0 && <div className="waiting">Waiting for the first player…</div>}</div><button className="primary" onClick={onStart}>START GAME <span>→</span></button>{status && <p className="status">{status}</p>}</section>}
-    {state.phase === "countdown" && <section className="center bubblyTransition"><div className="bubble b1"/><div className="bubble b2"/><div className="bubble b3"/><div className="eyebrow">ROUND {state.round} IS BUBBLING UP</div><h2>Get ready!</h2><Countdown deadline={state.deadline} /></section>}
+    {state.phase === "countdown" && <RoundIntro state={state} host />}
     {state.phase === "prompt" && <section className="center round"><div className="eyebrow">{state.round === 3 ? "THE FINAL BLESSING · EVERYONE ANSWERS · 45 SECONDS" : state.round === 1 ? "WARM-UP · ONE PROMPT · 30 SECONDS" : `ROUND 2 OF 3 · ${state.questionCount === 1 ? "ONE QUESTION" : "TWO QUESTIONS"} · 60 SECONDS`}</div><Countdown deadline={state.deadline} /><div className="assignmentSplash"><b>{state.round !== 2 || isSharedVote(state) ? "ALL" : state.matchups.length}</b><span>{state.round !== 2 || isSharedVote(state) ? "PLAYERS · ONE SHARED CHALLENGE" : "MATCHUPS"}</span><p>{state.round === 1 ? state.prompts[0] : state.round === 3 ? "Vote for your favorite answers with medals." : isSharedVote(state) ? state.prompts[0] : "Each player gets one prompt."}</p></div><p>{new Set(state.answers.map(a => a.playerId)).size} of {state.players.filter(p => state.assignments[p.id]?.length).length} players answered</p><div className="progress"><i style={{width:`${state.players.length ? new Set(state.answers.map(a => a.playerId)).size/state.players.length*100 : 0}%`}} /></div><button className="secondary light" disabled={new Set(state.answers.map(a => a.playerId)).size < 2} onClick={() => onVote()}>{state.round === 1 ? "SHOW ANSWERS" : "START VOTING"}</button></section>}
-    {state.phase === "vote" && <section className="center round voteStage"><div className="eyebrow">{state.round === 3 ? "THE FINAL BLESSING · AWARD YOUR MEDALS" : `MATCHUP ${state.activeQuestion + 1} OF ${state.matchups.length} · ${VOTE_SECONDS} SECONDS TO VOTE`}</div><div className="voteTimer"><Countdown deadline={state.deadline} /></div>{state.round === 3 ? <FinalPromptDisplay prompt={state.prompts[0]} /> : <h2>{state.prompts[state.activeQuestion]}</h2>}<div className={`answerGrid ${state.round === 3 ? "finalAnswers" : ""}`}>{state.answers.filter(a=>a.question===state.activeQuestion).map((a,i) => <div className="answerCard bounceIn" style={{animationDelay:`${i*.1}s`}} key={a.id}>{a.text}{a.house && <small> · House quip</small>}</div>)}</div><p>{Object.keys(state.votes).length} of {expectedVotes} {state.round === 3 ? "medals" : "eligible votes"} are in</p><div className="autoReveal">RESULTS REVEAL AUTOMATICALLY</div></section>}
+    {state.phase === "vote" && <section className="center round voteStage"><div className="eyebrow">{state.round === 3 ? "THE FINAL BLESSING · AWARD YOUR MEDALS" : `MATCHUP ${state.activeQuestion + 1} OF ${state.matchups.length} · ${VOTE_SECONDS} SECONDS TO VOTE`}</div><div className="voteTimer"><Countdown deadline={state.deadline} /></div>{state.round === 3 ? <FinalPromptDisplay prompt={state.prompts[0]} callback={state.callback} /> : <h2>{state.prompts[state.activeQuestion]}</h2>}<div className={`answerGrid ${state.round === 3 ? "finalAnswers" : ""}`}>{state.answers.filter(a=>a.question===state.activeQuestion).map((a,i) => <div className="answerCard bounceIn" style={{animationDelay:`${i*.1}s`}} key={a.id}>{a.text}{a.house && <small> · House quip</small>}</div>)}</div><p>{Object.keys(state.votes).length} of {expectedVotes} {state.round === 3 ? "medals" : "eligible votes"} are in</p><div className="autoReveal">RESULTS REVEAL AUTOMATICALLY</div></section>}
     {state.phase === "reveal" && state.round === 1 && <section className="center round revealStage">
       <div className="eyebrow">THE WARM-UP</div><h2>{state.prompts[0]}</h2>
       <div className="answerGrid">{state.answers.map(answer => <div className="answerCard result" key={answer.id}><p>{answer.text}</p><small>{answer.name}</small></div>)}</div>
       {!state.answers.length && <p>On to the next round!</p>}
       <RevealControls held={!state.deadline} onHold={onHold} onNext={onNext} />
     </section>}
-    {state.phase === "reveal" && state.round !== 1 && <section className="center round revealStage"><Confetti /><div className="winnerBurst">{state.round === 3 ? "FINAL BLESSINGS!" : isUnanimous(state) ? "PERFECT PRAISE!" : "HOLY MOLY!"}</div><div className="eyebrow">{state.round === 3 ? "BRONZE · SILVER · GOLD" : `MATCHUP ${state.activeQuestion + 1} OF ${state.matchups.length} · THE GOOD WORD GOES TO…`}</div>{state.round === 3 ? <FinalPromptDisplay prompt={state.prompts[0]} /> : <h2>{state.prompts[state.activeQuestion]}</h2>}<div className={`answerGrid ${state.round === 3 ? "finalAnswers" : ""}`}>{[...state.answers].filter(a=>a.question===state.activeQuestion).sort((a,b) => (state.lastPoints[b.id] || 0)-(state.lastPoints[a.id] || 0)).map((a,i) => <div className={`answerCard result ${i===0 && state.lastPoints[a.id] > 0 ? "winner" : ""}`} key={a.id}><p>{a.text}</p>{state.round === 3 ? <MedalWave ranks={state.lastMedals?.[a.id] || []} /> : <VoteTokens state={state} answerId={a.id} />}<span>{BIBLE_BADGES[state.players.findIndex(p=>p.id===a.playerId)%BIBLE_BADGES.length]} {a.house ? "House quip" : a.name}</span>{state.round < 3 && <small>{votePercent(state,a.id)}% of the vote</small>}<b>+<AnimatedNumber value={state.lastPoints[a.id] || 0} delay={state.round === 3 ? 3000 : 900} /> pts</b></div>)}</div><RevealControls held={!state.deadline} onHold={onHold} onNext={onNext} /></section>}
+    {state.phase === "reveal" && state.round !== 1 && <section className="center round revealStage"><Confetti /><div className="winnerBurst">{state.round === 3 ? "FINAL BLESSINGS!" : isUnanimous(state) ? "PERFECT PRAISE!" : "HOLY MOLY!"}</div><div className="eyebrow">{state.round === 3 ? "BRONZE · SILVER · GOLD" : `MATCHUP ${state.activeQuestion + 1} OF ${state.matchups.length} · THE GOOD WORD GOES TO…`}</div>{state.round === 3 ? <FinalPromptDisplay prompt={state.prompts[0]} callback={state.callback} /> : <h2>{state.prompts[state.activeQuestion]}</h2>}<div className={`answerGrid ${state.round === 3 ? "finalAnswers" : ""}`}>{[...state.answers].filter(a=>a.question===state.activeQuestion).sort((a,b) => (state.lastPoints[b.id] || 0)-(state.lastPoints[a.id] || 0)).map((a,i) => <div className={`answerCard result ${i===0 && state.lastPoints[a.id] > 0 ? "winner" : ""}`} key={a.id}><p>{a.text}</p>{state.round === 3 ? <MedalWave ranks={state.lastMedals?.[a.id] || []} /> : <VoteTokens state={state} answerId={a.id} />}<span>{BIBLE_BADGES[state.players.findIndex(p=>p.id===a.playerId)%BIBLE_BADGES.length]} {a.house ? "House quip" : a.name}</span>{state.round < 3 && <small>{votePercent(state,a.id)}% of the vote</small>}<b>+<AnimatedNumber value={state.lastPoints[a.id] || 0} delay={state.round === 3 ? 3000 : 900} /> pts</b></div>)}</div><RevealControls held={!state.deadline} onHold={onHold} onNext={onNext} /></section>}
     {state.phase === "scores" && <section className="center standings"><div className="eyebrow">ROUND {state.round} OF 3 COMPLETE</div><h2>Here’s where<br/><em>everybody stands.</em></h2><div className="leaderboard animatedBoard">{players.map((p,i) => <div key={p.id} style={{animationDelay:`${i*.12}s`}}><span>{BIBLE_BADGES[state.players.findIndex(x=>x.id===p.id)%BIBLE_BADGES.length]} {i+1}</span><b>{p.name}</b><strong><AnimatedNumber value={p.score} delay={i*120} /></strong></div>)}</div><div className="autoReveal">{state.round >= 3 ? "GRAND WINNER COMING UP…" : `ROUND ${state.round+1} IS COMING UP…`}</div></section>}
     {state.phase === "final" && <section className="center finalWinner"><Confetti /><div className="crown">♛</div><div className="eyebrow">THE GRAND WINNER</div><h2><em>{players[0]?.name || "Everybody"}</em></h2><p>{players[0]?.score || 0} glorious points</p><div className="leaderboard">{players.map((p,i) => <div key={p.id}><span>{i+1}</span><b>{p.name}</b><strong>{p.score}</strong></div>)}</div><div className="answerGrid">{state.highlights?.map((answer, index) => <div className="answerCard result" key={index}><p>{answer.text}</p><small>{answer.name}</small></div>)}</div><button className="primary" onClick={onRematch}>REMATCH <span>↻</span></button></section>}
     {state.phase === "vote-intro" && <VoteIntro announcer={state.announcer} />}
@@ -747,8 +757,8 @@ function PlayerView({ state, me, answers, setAnswers, submitted, voted, onAnswer
   return <main className="phone"><header><div className="brand"><span className="spark">✦</span> GOOD WORD</div><span>{myName}</span></header>
     {state.round > 0 && <RoundProgress round={state.round} />}
     {state.phase === "lobby" && <section><div className="bigIcon">✓</div><h2>You’re in!</h2><p>Look up at the host screen. The game will begin soon.</p><div className="miniPlayers">{state.players.map((p,i) => <span key={p.id}>{BIBLE_BADGES[i%BIBLE_BADGES.length]} {p.name}</span>)}</div></section>}
-    {state.phase === "countdown" && <section className="bubblyTransition"><div className="bubble b1"/><div className="bubble b2"/><div className="bubble b3"/><div className="eyebrow">ROUND {state.round}</div><h2>Get ready!</h2><Countdown deadline={state.deadline} /></section>}
-    {state.phase === "prompt" && <section><div className="eyebrow">ROUND {state.round} · {assigned.length === 1 ? "ONE QUESTION" : assigned.length === 2 ? "ANSWER BOTH" : "JOINED MID-ROUND"}</div><Countdown deadline={state.deadline} />{!assigned.length ? <><div className="bigIcon">👀</div><h3>You’re in!</h3><p>Vote this round. Your questions begin next round.</p></> : submitted ? <><div className="bigIcon">✦</div><h3>{"Answer sent!"}</h3><p>Now prepare to defend your comedy honor.</p></> : <>{assigned.map((matchupIndex,i)=><div className="phonePrompt" key={matchupIndex}>{state.round === 3 ? <FinalPromptDisplay prompt={state.matchups[matchupIndex]?.prompt ?? ""} compact /> : <h3>{state.matchups[matchupIndex]?.prompt}</h3>}
+    {state.phase === "countdown" && <RoundIntro state={state} />}
+    {state.phase === "prompt" && <section><div className="writingHeader"><div className="eyebrow">{assigned.length ? "WRITE YOUR ANSWER" : "JOINED MID-ROUND"}</div><Countdown deadline={state.deadline} /></div>{!assigned.length ? <><div className="bigIcon">👀</div><h3>You’re in!</h3><p>Vote this round. Your questions begin next round.</p></> : submitted ? <><div className="bigIcon">✦</div><h3>{"Answer sent!"}</h3><p>Now prepare to defend your comedy honor.</p></> : <>{assigned.map((matchupIndex,i)=><div className="phonePrompt" key={matchupIndex}>{state.round === 3 ? <FinalPromptDisplay prompt={state.matchups[matchupIndex]?.prompt ?? ""} callback={state.callback} compact /> : <h3>{state.matchups[matchupIndex]?.prompt}</h3>}
       <label className="answerInputLabel" htmlFor={"answer-" + i}>Your punchline</label>
       <textarea id={"answer-" + i} autoFocus={i===0} maxLength={100} value={answers[i]} onChange={e => { const next=[...answers]; next[i]=e.target.value; setAnswers(next); }} placeholder="A few words can do it…"/><div className="answerMeta"><details><summary>Need a nudge?</summary><p>{state.round === 3 ? "Use the challenge above. A short, surprising answer works." : "Picture the scene. Add one unexpected detail, then stop at the punchline."}</p></details><div className="count">{answers[i].length}/100</div></div></div>)}<button className="primary" disabled={!answers.slice(0,assigned.length).some(a=>a.trim())} onClick={onAnswer}>SEND {assigned.length === 2 && answers.every(a => a.trim()) ? "BOTH" : "ANSWER"} <span>→</span></button></>}</section>}
     {state.phase === "vote" && state.round === 3 && <FinalMedalVote state={state} me={me} onVote={onVote} />}
@@ -777,10 +787,33 @@ function FinalMedalVote({ state, me, onVote }: { state: GameState; me: string; o
   const picked = new Set(myVotes.map(([,answer]) => answer));
   const choices = state.answers.filter(a => a.question === state.activeQuestion && a.playerId !== me && !a.house && !picked.has(a.id));
   if (!state.assignments[me]?.length) return <section><div className="bigIcon">👀</div><h2>Final round in progress</h2><p>You joined after it began. Watch the host screen for the winner.</p></section>;
-  return <section className="phoneVote finalMedalVote"><div className="voteNow">FINAL BLESSING!</div><div className="eyebrow">{FINAL_VOTE_SECONDS} SECONDS · AWARD YOUR MEDALS</div><div className="voteTimer"><Countdown deadline={state.deadline} /></div><FinalPromptDisplay prompt={state.prompts[0]} compact />{rank >= medalNames.length || choices.length === 0 ? <><div className="bigIcon">✓</div><h3>Medals locked!</h3><p>Look up for the grand reveal.</p></> : <><div className="medalPrompt">Choose your {medalNames[rank]}</div><div className="voteList medalList">{choices.map(a => <button key={a.id} onClick={() => onVote(a.id, rank)}>{a.text}</button>)}</div></>}</section>;
+  return <section className="phoneVote finalMedalVote"><div className="voteNow">FINAL BLESSING!</div><div className="eyebrow">{FINAL_VOTE_SECONDS} SECONDS · AWARD YOUR MEDALS</div><div className="voteTimer"><Countdown deadline={state.deadline} /></div><FinalPromptDisplay prompt={state.prompts[0]} callback={state.callback} compact />{rank >= medalNames.length || choices.length === 0 ? <><div className="bigIcon">✓</div><h3>Medals locked!</h3><p>Look up for the grand reveal.</p></> : <><div className="medalPrompt">Choose your {medalNames[rank]}</div><div className="voteList medalList">{choices.map(a => <button key={a.id} onClick={() => onVote(a.id, rank)}>{a.text}</button>)}</div></>}</section>;
 }
 
-function FinalPromptDisplay({ prompt, compact = false }: { prompt: string; compact?: boolean }) {
+function RoundIntro({ state, host = false }: { state: GameState; host?: boolean }) {
+  const title = ROUND_NAMES[state.round - 1];
+  return <section className={host ? "center roundIntro" : "roundIntro"}>
+    <div className="eyebrow">ROUND {state.round} OF 3</div>
+    <h2>{state.callback ? "Second Helping" : title}</h2>
+    {state.callback ? <>
+      <p>Write what happened right before the winning line.</p>
+      <blockquote>“{state.callback}”</blockquote>
+      {host && <p className="roundExample"><strong>Example:</strong> The slow cooker won a singing contest.<br />“I have several questions.”</p>}
+    </> : <p>{state.round === 1 ? "Give one prompt a punchline. This round is just for laughs."
+      : state.round === 2 ? "Write one answer, then vote for your favorite."
+      : "Try a new writing challenge, then give your favorite answers medals."}</p>}
+    <Countdown deadline={state.deadline} />
+  </section>;
+}
+
+function FinalPromptDisplay({ prompt, callback, compact = false }: { prompt: string; callback?: string; compact?: boolean }) {
+  if (callback && prompt.startsWith(CALLBACK_PREFIX)) {
+    return <div className={compact ? "finalPrompt compactPrompt callbackPrompt" : "finalPrompt callbackPrompt"}>
+      <span>Second Helping</span>
+      <p>{prompt.slice(CALLBACK_PREFIX.length)}</p>
+      <blockquote>“{callback}”</blockquote>
+    </div>;
+  }
   const split = prompt.indexOf(":");
   const kind = split > -1 ? prompt.slice(0, split) : "FINAL BLESSING";
   const challenge = split > -1 ? prompt.slice(split + 1).trim() : prompt;
@@ -815,7 +848,7 @@ function MedalWave({ ranks }: { ranks: number[] }) {
 
 function RoundProgress({ round }: { round: number }) {
   return <ol className="roundProgress" aria-label="Game progress">
-    {["Warm-up", "Punchlines", "Final Blessing"].map((label, index) =>
+    {ROUND_NAMES.map((label, index) =>
       <li key={label} aria-current={round === index + 1 ? "step" : undefined} data-complete={round > index + 1}>
         <span aria-hidden="true">{index + 1}</span>{label}
       </li>)}
