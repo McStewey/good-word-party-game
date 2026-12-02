@@ -223,58 +223,24 @@ const CHRISTIAN_COMEDY_PROMPTS = [
   "The funniest possible ending to a very serious sermon: ____.",
 ];
 
-const PROMPT_TEMPLATES = [
-  "The worst slogan for {topic}: ____.", "A rejected mascot for {topic}: ____.",
-  "The secret password at {topic}: ____.", "The strangest rule at {topic}: ____.",
-  "The funniest thing overheard at {topic}: ____.", "A snack nobody expected at {topic}: ____.",
-  "The official dance move of {topic}: ____.", "A suspicious announcement at {topic}: ____.",
-  "The least helpful invention for {topic}: ____.", "A terrible souvenir from {topic}: ____.",
-  "The one thing guaranteed to cause giggles at {topic}: ____.", "A surprising new job at {topic}: ____.",
-  "The title of a reality show about {topic}: ____.", "A warning label for {topic}: ____.",
-  "The newest attraction at {topic}: ____.", "A nickname that {topic} definitely did not request: ____.",
-  "The most dramatic entrance at {topic}: ____.", "A rejected theme song for {topic}: ____.",
-  "The oddest item in the lost-and-found at {topic}: ____.", "The headline after a wild day at {topic}: ____.",
-  "The unofficial uniform at {topic}: ____.", "A sign that would confuse everyone at {topic}: ____.",
-  "The worst possible weather forecast for {topic}: ____.", "A new holiday inspired by {topic}: ____.",
-  "The souvenir T-shirt from {topic} says: ____.", "A tiny problem that became a huge deal at {topic}: ____.",
-  "The most unexpected sound at {topic}: ____.", "A silly reason to arrive late to {topic}: ____.",
-  "The best name for a food truck parked at {topic}: ____.", "A brand-new competition held at {topic}: ____.",
-  "The thing everyone pretends not to notice at {topic}: ____.", "A five-star review of {topic} would say: ____."
-];
-
-const PROMPT_TOPICS = [
-  "Noah's ark", "the church potluck", "the youth room", "Sunday school", "the Garden of Eden", "the wilderness campout", "Bethlehem", "Jericho", "the disciples' group chat", "Daniel's lion den", "David's sheep pasture", "Jonah's boat ride", "the manna food truck", "the church nursery", "worship-band rehearsal", "the ark gift shop", "a Bible-times Olympics", "the wise men's road trip", "Zacchaeus's treehouse", "the camel parking lot", "the choir loft", "the fellowship hall", "the church bake sale", "a shepherd convention", "the Red Sea beach day", "the promised-land welcome center", "the church picnic", "a Bible-character talent show", "the Sunday-morning coffee line", "the volunteer appreciation dinner", "a biblical petting zoo", "the greatest church game night ever"
-];
-
-const GENERAL_TOPICS = [
-  "the school cafeteria", "a family road trip", "the neighborhood block party", "a birthday party", "the grocery store", "a pet talent show", "the dentist's waiting room", "a camping trip", "the school bus", "a backyard barbecue", "a science fair", "the town parade", "a sleepover", "the local library", "a miniature golf course", "the zoo", "an amusement park", "a water park", "a cooking contest", "the lost-and-found", "a superhero headquarters", "a secret clubhouse", "a robot convention", "a pirate ship", "a space station", "the moon", "a time machine", "a haunted-but-friendly house", "a dragon's birthday", "a wizard school", "a fairy-tale castle", "a talking-animal town", "a snow day", "summer camp", "a family reunion", "a holiday dinner", "the first day of school", "picture day", "a spelling bee", "a school play", "a soccer game", "a bowling alley", "a skating rink", "a trampoline park", "a messy bedroom", "the kitchen at midnight", "a crowded elevator", "an airport", "a hotel breakfast", "a museum", "a toy store", "a candy factory", "a pizza restaurant", "an ice-cream truck", "a dog park", "a cat café", "a farm", "an underwater city", "a dinosaur theme park", "a cloud kingdom", "a tiny alien planet", "a video-game world", "a family game night", "the world's strangest office"
-];
-
-const GENERAL_PROMPT_TEMPLATES = [
-  "The worst thing to yell during {topic}: ____.", "A product nobody needs at {topic}: ____.",
-  "The title of a movie about {topic}: ____.", "A new flavor inspired by {topic}: ____.",
-  "The weirdest thing a tour guide could say at {topic}: ____.", "A terrible piece of advice for surviving {topic}: ____.",
-  "The number-one reason someone gets kicked out of {topic}: ____.", "A surprisingly useful superpower at {topic}: ____.",
-  "The most dramatic thing that could happen at {topic}: ____.", "A mystery smell discovered at {topic}: ____.",
-  "The name of a band formed at {topic}: ____.", "A ridiculous new world record set at {topic}: ____.",
-  "The last thing you want to hear at {topic}: ____.", "A secret menu item available only at {topic}: ____.",
-  "The oddest thing to bring home from {topic}: ____.", "A strange compliment someone might receive at {topic}: ____.",
-  "The worst name for a team from {topic}: ____.", "A rejected emoji representing {topic}: ____.",
-  "The plot twist nobody expected at {topic}: ____.", "The world's least convincing excuse for leaving {topic}: ____.",
-  "A new rule that would make {topic} much sillier: ____.", "The sound effect that should play during {topic}: ____.",
-  "A tiny villain whose evil plan involves {topic}: ____.", "The grand prize for winning at {topic}: ____.",
-  "What aliens would misunderstand about {topic}: ____.", "The first sentence in a children's book about {topic}: ____.",
-  "A headline nobody expected to read about {topic}: ____.", "The name of a perfume inspired by {topic}: ____.",
-  "A terrible thing to serve for lunch at {topic}: ____.", "A new dance craze that started at {topic}: ____.",
-  "The real reason everyone remembers {topic}: ____.", "A one-star review of {topic} would complain about: ____."
-];
-
 const PROMPT_LIBRARY = [
+  "Finish the announcement: The fellowship hall will close early due to ____.",
+  "The church lost-and-found has seventeen identical ____.",
+  "The sign by the last brownie reads: ____.",
+  "Name the food truck that only serves leftovers.",
+  "One thing you should never bring to a silent retreat: ____.",
+  "The youth group bus has a button labeled ____.",
+  "The least helpful sign at the church picnic: ____.",
+  "The church Wi-Fi password is definitely ____.",
+  "The family group chat needs a new name. What is it?",
+  "The school mascot's secret side job: ____.",
+  "Name a theme park ride inspired by cleaning your room.",
+  "The substitute teacher's first rule: ____.",
+  "The worst prize to win at a bake-off: ____.",
+  "The note taped to the broken vending machine says: ____.",
+  "The museum's newest exhibit is just one very fancy ____.",
   ...ONE_ANSWER_PROMPTS,
   ...CHRISTIAN_COMEDY_PROMPTS,
-  ...PROMPT_TEMPLATES.flatMap(template => PROMPT_TOPICS.map(topic => template.replace("{topic}", topic))),
-  ...PROMPT_TEMPLATES.flatMap(template => GENERAL_TOPICS.map(topic => template.replace("{topic}", topic))),
-  ...GENERAL_PROMPT_TEMPLATES.flatMap(template => GENERAL_TOPICS.map(topic => template.replace("{topic}", topic))),
 ];
 
 const BIBLE_ANNOUNCERS: Announcer[] = [
@@ -289,49 +255,54 @@ const BIBLE_ANNOUNCERS: Announcer[] = [
 ];
 
 const FINAL_LASH_PROMPTS = [
-  "WORD LASH: Invent a restaurant with this word in its name: MANNA",
-  "WORD LASH: Name a new roadside attraction using this word: CAMEL",
-  "WORD LASH: Create a movie title containing this word: HALLELUJAH",
-  "WORD LASH: Invent a helpful app with this word in its name: SHEPHERD",
-  "WORD LASH: Name a championship event using this word: POTLUCK",
-  "ACRO LASH: What could A.R.K. stand for?",
-  "ACRO LASH: What could B.I.G. stand for?",
-  "ACRO LASH: What could P.R.A.Y. stand for?",
-  "ACRO LASH: What could S.I.N. stand for?",
-  "ACRO LASH: What could F.I.S.H. stand for?",
-  "COMIC LASH: Noah looks over the side of the ark and says: ____.",
-  "COMIC LASH: David reaches into his bag and says to Goliath: ____.",
-  "COMIC LASH: Jonah wakes up inside the fish and announces: ____.",
-  "COMIC LASH: Moses sees the long wilderness road and says: ____.",
-  "COMIC LASH: Daniel enters the lions' den and whispers: ____.",
-  "WORD LASH: Invent a kitchen gadget with this word in its name: SPATULA",
-  "WORD LASH: Name a fancy hotel using this word: PENGUIN",
-  "WORD LASH: Create a scary movie title containing this word: HOMEWORK",
-  "WORD LASH: Invent a new holiday featuring this word: MUSTACHE",
-  "WORD LASH: Name a family restaurant using this word: SPACESHIP",
-  "WORD LASH: Invent a superhero with this word in the name: PANCAKE",
-  "WORD LASH: Name a dance craze using this word: SNEAKERS",
-  "WORD LASH: Create a website with this word in its name: PICKLE",
-  "ACRO LASH: What could P.E.T. stand for?",
-  "ACRO LASH: What could S.N.K. stand for?",
-  "ACRO LASH: What could S.C.H. stand for?",
-  "ACRO LASH: What could R.B.T. stand for?",
-  "ACRO LASH: What could P.Z.A. stand for?",
-  "ACRO LASH: What could F.A.M. stand for?",
-  "COMIC LASH: A squirrel opens a tiny briefcase and announces: ____.",
-  "COMIC LASH: The family dog walks into the kitchen wearing sunglasses and says: ____.",
-  "COMIC LASH: An alien tries pizza for the first time and declares: ____.",
-  "COMIC LASH: A superhero arrives thirty minutes late and explains: ____.",
-  "COMIC LASH: The principal opens the world's strangest lost-and-found box and says: ____.",
-  "COMIC LASH: A pirate discovers the treasure chest contains only: ____.",
-  "COMIC LASH: A robot attempts its first joke and says: ____.",
-  "COMIC LASH: A dinosaur cautiously enters a grocery store and asks: ____."
+  "MAGIC WORD: Invent a restaurant with this word in its name: MANNA",
+  "MAGIC WORD: Name a new roadside attraction using this word: CAMEL",
+  "MAGIC WORD: Create a movie title containing this word: HALLELUJAH",
+  "MAGIC WORD: Invent a helpful app with this word in its name: SHEPHERD",
+  "MAGIC WORD: Name a championship event using this word: POTLUCK",
+  "SECRET INITIALS: What could A.R.K. stand for?",
+  "SECRET INITIALS: What could B.I.G. stand for?",
+  "SECRET INITIALS: What could P.R.A.Y. stand for?",
+  "SECRET INITIALS: What could S.I.N. stand for?",
+  "SECRET INITIALS: What could F.I.S.H. stand for?",
+  "FREEZE FRAME: Noah looks over the side of the ark and says: ____.",
+  "FREEZE FRAME: David reaches into his bag and says to Goliath: ____.",
+  "FREEZE FRAME: Jonah wakes up inside the fish and announces: ____.",
+  "FREEZE FRAME: Moses sees the long wilderness road and says: ____.",
+  "FREEZE FRAME: Daniel enters the lions' den and whispers: ____.",
+  "MAGIC WORD: Invent a kitchen gadget with this word in its name: SPATULA",
+  "MAGIC WORD: Name a fancy hotel using this word: PENGUIN",
+  "MAGIC WORD: Create a scary movie title containing this word: HOMEWORK",
+  "MAGIC WORD: Invent a new holiday featuring this word: MUSTACHE",
+  "MAGIC WORD: Name a family restaurant using this word: SPACESHIP",
+  "MAGIC WORD: Invent a superhero with this word in the name: PANCAKE",
+  "MAGIC WORD: Name a dance craze using this word: SNEAKERS",
+  "MAGIC WORD: Create a website with this word in its name: PICKLE",
+  "SECRET INITIALS: What could P.E.T. stand for?",
+  "SECRET INITIALS: What could S.N.K. stand for?",
+  "SECRET INITIALS: What could S.C.H. stand for?",
+  "SECRET INITIALS: What could R.B.T. stand for?",
+  "SECRET INITIALS: What could P.Z.A. stand for?",
+  "SECRET INITIALS: What could F.A.M. stand for?",
+  "FREEZE FRAME: A squirrel opens a tiny briefcase and announces: ____.",
+  "FREEZE FRAME: The family dog walks into the kitchen wearing sunglasses and says: ____.",
+  "FREEZE FRAME: An alien tries pizza for the first time and declares: ____.",
+  "FREEZE FRAME: A superhero arrives thirty minutes late and explains: ____.",
+  "FREEZE FRAME: The principal opens the world's strangest lost-and-found box and says: ____.",
+  "FREEZE FRAME: A pirate discovers the treasure chest contains only: ____.",
+  "FREEZE FRAME: A robot attempts its first joke and says: ____.",
+  "FREEZE FRAME: A dinosaur cautiously enters a grocery store and asks: ____."
 ];
 
 const WARMUP_PROMPTS = [
   "The church potluck added a new rule: ____.",
   "The fellowship hall vending machine only accepts ____.",
   "The choir's surprise encore was called ____.",
+  "The lost-and-found's most mysterious item is ____.",
+  "The surprise ingredient in the winning chili: ____.",
+  "The pet talent show ended early because of ____.",
+  "The sign on the snack table says: ____.",
+  "The church picnic needs a new team name. What is it?",
   "The youth group mascot refuses to leave home without ____.",
 ];
 const WRITE_SECONDS = { 1: 30, 2: 60, 3: 45 };
@@ -341,7 +312,7 @@ const SAFETY_QUIPS = ["I was counting the camels.", "Ask me after the potluck.",
 
 const COLORS = ["#ff6b5e", "#f3b43f", "#55c7a6", "#6f86ff", "#d36bec", "#ff8d4d"];
 const BIBLE_BADGES = ["🛶", "🐑", "🐟", "🕊️", "🌈", "⭐", "🪨", "🏺"];
-const GAME_VERSION = "2026.12.01.1";
+const GAME_VERSION = "2026.12.01.2";
 const clean = (value: string, max = 80) => value.replace(/[<>]/g, "").trim().slice(0, max);
 const makeRoom = () => Array.from({ length: 6 }, () => "ABCDEFGHJKLMNPQRSTUVWXYZ23456789"[Math.floor(Math.random() * 32)]).join("");
 const peerId = (room: string) => `amen-party-${room.toLowerCase()}`;
@@ -734,15 +705,14 @@ export default function Home() {
     <div className="landingBurst" aria-hidden="true"/>
     <nav><div className="brand"><span className="spark">✦</span> GOOD WORD</div><div className="tag">A party game for good people</div></nav>
     <section className="hero">
-      <div className="onAir"><i/> LIVE FROM THE FELLOWSHIP HALL</div>
-      <div className="eyebrow">CHURCH NIGHT JUST GOT FUNNIER</div>
+      <div className="onAir">LIVE FROM THE FELLOWSHIP HALL</div>
       <h1><span>THE</span> GOOD WORD<br/><em>GAME SHOW!</em></h1>
-      <p className="lede">A hilarious, wholesome battle of wit for youth groups, small groups, and anyone who knows the potluck is the real main event.</p>
+      <p className="lede">Write a punchline on your phone. Vote for your favorite. See who brings down the fellowship hall.</p>
       {screen === "landing" ? <div className="actions"><button className="primary" onClick={hostGame}>HOST A GAME <span>→</span></button><button className="secondary" onClick={() => setScreen("join")}>JOIN A ROOM</button></div> :
       <div className="joinCard"><label>ROOM CODE<input autoFocus value={roomInput} onChange={e => setRoomInput(e.target.value.toUpperCase().replace(/[^A-Z0-9]/g, "").slice(0,6))} placeholder="ABC123" /></label><label>YOUR NAME<input value={name} onChange={e => setName(e.target.value.slice(0,18))} placeholder="Esther" onKeyDown={e => e.key === "Enter" && joinGame()} /></label><button className="primary" onClick={joinGame}>LET’S GO <span>→</span></button><button className="back" onClick={() => setScreen("landing")}>← Back</button></div>}
       {status && <p className="status" role="alert">{status}</p>}
     </section>
-    <div className="promptCard"><span>TONIGHT’S PROMPT</span><p>“The disciples’ group chat was definitely called…”</p><div className="fakeAnswer">Bread &amp; Besties <b>+300</b></div></div>
+    <div className="promptCard"><span>TRY A PROMPT</span><p>The disciples’ group chat was definitely called ____.</p><div className="fakeAnswer">Bread &amp; Besties</div></div>
     <footer><span>3 rounds · 3–10 players · all ages</span><span>Made for laughs, built with grace.</span></footer>
   </main>;
 }
@@ -751,6 +721,7 @@ function HostView({ state, players, status, onStart, onVote, onNext, onHold, onR
   const outsideVoters = eligibleVoters(state);
   const expectedVotes = state.round === 3 ? state.players.reduce((total, player) => total + availableMedals(state, player.id), 0) : outsideVoters.length;
   return <main className="game host"><header className="gameHeader"><div className="brand"><span className="spark">✦</span> GOOD WORD</div><div className="roomPill">JOIN AT THIS SITE · CODE <b>{state.room}</b></div></header>
+    {state.round > 0 && <RoundProgress round={state.round} />}
     {state.phase === "lobby" && <section className="center"><div className="eyebrow">THE FLOCK IS GATHERING</div><h2>Room <em>{state.room}</em></h2><p>Players join with the room code and their name.</p><div className="playerGrid">{players.map((p,i) => <div className="playerChip" key={p.id} style={{"--chip":COLORS[i%COLORS.length]} as React.CSSProperties}><i>{BIBLE_BADGES[i%BIBLE_BADGES.length]}</i>{p.name}</div>)}{players.length === 0 && <div className="waiting">Waiting for the first player…</div>}</div><button className="primary" onClick={onStart}>START GAME <span>→</span></button>{status && <p className="status">{status}</p>}</section>}
     {state.phase === "countdown" && <section className="center bubblyTransition"><div className="bubble b1"/><div className="bubble b2"/><div className="bubble b3"/><div className="eyebrow">ROUND {state.round} IS BUBBLING UP</div><h2>Get ready!</h2><Countdown deadline={state.deadline} /></section>}
     {state.phase === "prompt" && <section className="center round"><div className="eyebrow">{state.round === 3 ? "THE FINAL BLESSING · EVERYONE ANSWERS · 45 SECONDS" : state.round === 1 ? "WARM-UP · ONE PROMPT · 30 SECONDS" : `ROUND 2 OF 3 · ${state.questionCount === 1 ? "ONE QUESTION" : "TWO QUESTIONS"} · 60 SECONDS`}</div><Countdown deadline={state.deadline} /><div className="assignmentSplash"><b>{state.round !== 2 || isSharedVote(state) ? "ALL" : state.matchups.length}</b><span>{state.round !== 2 || isSharedVote(state) ? "PLAYERS · ONE SHARED CHALLENGE" : "MATCHUPS"}</span><p>{state.round === 1 ? state.prompts[0] : state.round === 3 ? "Vote for your favorite answers with medals." : isSharedVote(state) ? state.prompts[0] : "Each player gets one prompt."}</p></div><p>{new Set(state.answers.map(a => a.playerId)).size} of {state.players.filter(p => state.assignments[p.id]?.length).length} players answered</p><div className="progress"><i style={{width:`${state.players.length ? new Set(state.answers.map(a => a.playerId)).size/state.players.length*100 : 0}%`}} /></div><button className="secondary light" disabled={new Set(state.answers.map(a => a.playerId)).size < 2} onClick={() => onVote()}>{state.round === 1 ? "SHOW ANSWERS" : "START VOTING"}</button></section>}
@@ -774,9 +745,12 @@ function PlayerView({ state, me, answers, setAnswers, submitted, voted, onAnswer
   const activeMatchup = state.matchups?.[state.activeQuestion];
   const sittingOut = !isSharedVote(state) && activeMatchup?.playerIds.includes(me);
   return <main className="phone"><header><div className="brand"><span className="spark">✦</span> GOOD WORD</div><span>{myName}</span></header>
+    {state.round > 0 && <RoundProgress round={state.round} />}
     {state.phase === "lobby" && <section><div className="bigIcon">✓</div><h2>You’re in!</h2><p>Look up at the host screen. The game will begin soon.</p><div className="miniPlayers">{state.players.map((p,i) => <span key={p.id}>{BIBLE_BADGES[i%BIBLE_BADGES.length]} {p.name}</span>)}</div></section>}
     {state.phase === "countdown" && <section className="bubblyTransition"><div className="bubble b1"/><div className="bubble b2"/><div className="bubble b3"/><div className="eyebrow">ROUND {state.round}</div><h2>Get ready!</h2><Countdown deadline={state.deadline} /></section>}
-    {state.phase === "prompt" && <section><div className="eyebrow">ROUND {state.round} · {assigned.length === 1 ? "ONE QUESTION" : assigned.length === 2 ? "ANSWER BOTH" : "JOINED MID-ROUND"}</div><Countdown deadline={state.deadline} />{!assigned.length ? <><div className="bigIcon">👀</div><h3>You’re in!</h3><p>Vote this round. Your questions begin next round.</p></> : submitted ? <><div className="bigIcon">✦</div><h3>{"Answer sent!"}</h3><p>Now prepare to defend your comedy honor.</p></> : <>{assigned.map((matchupIndex,i)=><div className="phonePrompt" key={matchupIndex}><span>YOUR QUESTION {i+1}</span><h3>{state.matchups[matchupIndex]?.prompt}</h3><textarea autoFocus={i===0} maxLength={100} value={answers[i]} onChange={e => { const next=[...answers]; next[i]=e.target.value; setAnswers(next); }} placeholder="Type something funny…"/><div className="count">{answers[i].length}/100</div></div>)}<button className="primary" disabled={!answers.slice(0,assigned.length).some(a=>a.trim())} onClick={onAnswer}>SEND {assigned.length === 2 && answers.every(a => a.trim()) ? "BOTH" : "ANSWER"} <span>→</span></button></>}</section>}
+    {state.phase === "prompt" && <section><div className="eyebrow">ROUND {state.round} · {assigned.length === 1 ? "ONE QUESTION" : assigned.length === 2 ? "ANSWER BOTH" : "JOINED MID-ROUND"}</div><Countdown deadline={state.deadline} />{!assigned.length ? <><div className="bigIcon">👀</div><h3>You’re in!</h3><p>Vote this round. Your questions begin next round.</p></> : submitted ? <><div className="bigIcon">✦</div><h3>{"Answer sent!"}</h3><p>Now prepare to defend your comedy honor.</p></> : <>{assigned.map((matchupIndex,i)=><div className="phonePrompt" key={matchupIndex}>{state.round === 3 ? <FinalPromptDisplay prompt={state.matchups[matchupIndex]?.prompt ?? ""} compact /> : <h3>{state.matchups[matchupIndex]?.prompt}</h3>}
+      <label className="answerInputLabel" htmlFor={"answer-" + i}>Your punchline</label>
+      <textarea id={"answer-" + i} autoFocus={i===0} maxLength={100} value={answers[i]} onChange={e => { const next=[...answers]; next[i]=e.target.value; setAnswers(next); }} placeholder="A few words can do it…"/><div className="answerMeta"><details><summary>Need a nudge?</summary><p>{state.round === 3 ? "Use the challenge above. A short, surprising answer works." : "Picture the scene. Add one unexpected detail, then stop at the punchline."}</p></details><div className="count">{answers[i].length}/100</div></div></div>)}<button className="primary" disabled={!answers.slice(0,assigned.length).some(a=>a.trim())} onClick={onAnswer}>SEND {assigned.length === 2 && answers.every(a => a.trim()) ? "BOTH" : "ANSWER"} <span>→</span></button></>}</section>}
     {state.phase === "vote" && state.round === 3 && <FinalMedalVote state={state} me={me} onVote={onVote} />}
     {state.phase === "vote" && state.round !== 3 && <section className="phoneVote"><div className="voteNow">{sittingOut ? "YOUR MATCHUP!" : "VOTE NOW!"}</div><div className="eyebrow">MATCHUP {state.activeQuestion + 1} OF {state.matchups.length} · {VOTE_SECONDS} SECONDS</div><div className="voteTimer"><Countdown deadline={state.deadline} /></div><h2>{state.prompts[state.activeQuestion]}</h2>{sittingOut ? <><div className="bigIcon">⚔</div><h3>You’re in this matchup</h3><p>Sit this vote out and watch the host screen.</p></> : voted ? <><div className="bigIcon">✓</div><h3>Vote locked!</h3><p>Watch the host screen for the winner.</p></> : <div className="voteList">{state.answers.filter(a=>a.question===state.activeQuestion && a.playerId !== me && !a.house).map(a => <button key={a.id} onClick={()=>onVote(a.id)}>{a.text}</button>)}</div>}</section>}
     {(state.phase === "reveal" || state.phase === "scores" || state.phase === "final") && <section><div className="bigIcon">✦</div><h2>{state.phase === "final" ? "Amen to that!" : state.phase === "scores" ? "Score check!" : "Results are in"}</h2><p>Look up at the host screen.</p><div className="myScore">YOUR SCORE <b>{state.players.find(p=>p.id===me)?.score || 0}</b></div></section>}
@@ -808,21 +782,25 @@ function FinalMedalVote({ state, me, onVote }: { state: GameState; me: string; o
 
 function FinalPromptDisplay({ prompt, compact = false }: { prompt: string; compact?: boolean }) {
   const split = prompt.indexOf(":");
-  const kind = split > -1 ? prompt.slice(0, split) : "FINAL LASH";
+  const kind = split > -1 ? prompt.slice(0, split) : "FINAL BLESSING";
   const challenge = split > -1 ? prompt.slice(split + 1).trim() : prompt;
-  if (kind === "WORD LASH") {
+  if (kind === "MAGIC WORD") {
     const wordSplit = challenge.lastIndexOf(":");
     const instruction = wordSplit > -1 ? challenge.slice(0, wordSplit) : challenge;
     const word = wordSplit > -1 ? challenge.slice(wordSplit + 1).trim() : "SURPRISE";
     return <div className={`finalPrompt wordLash ${compact ? "compactPrompt" : ""}`}><span>{kind}</span><p>{instruction}</p><strong>{word}</strong></div>;
   }
-  if (kind === "ACRO LASH") {
+  if (kind === "SECRET INITIALS") {
     const letters = (challenge.match(/[A-Z](?=\.|$)/g) || ["F","U","N"]);
     return <div className={`finalPrompt acroLash ${compact ? "compactPrompt" : ""}`}><span>{kind}</span><p>Invent the funniest meaning for:</p><div>{letters.map((letter,i)=><b key={i}>{letter}</b>)}</div></div>;
   }
-  const sceneIcons = ["🐿️","🐕","👽","🦸","🏴‍☠️","🤖","🦖","🛶"];
-  const icon = sceneIcons[prompt.length % sceneIcons.length];
-  return <div className={`finalPrompt comicLash ${compact ? "compactPrompt" : ""}`}><span>{kind}</span><div className="comicPanel"><i>{icon}</i><p>{challenge.replace(/____\.?$/, "")}</p><b>?</b></div></div>;
+  const scenes: [RegExp, string][] = [
+    [/Noah|ark/i, "🛶"], [/squirrel/i, "🐿️"], [/dog/i, "🐕"], [/alien/i, "👽"],
+    [/superhero/i, "🦸"], [/pirate/i, "🏴‍☠️"], [/robot/i, "🤖"], [/dinosaur/i, "🦖"],
+    [/Jonah/i, "🐟"], [/Daniel/i, "🦁"], [/Moses/i, "🏜️"], [/David/i, "🪨"],
+  ];
+  const icon = scenes.find(([pattern]) => pattern.test(challenge))?.[1] ?? "💬";
+  return <div className={`finalPrompt comicLash ${compact ? "compactPrompt" : ""}`}><span>{kind}</span><div className="comicPanel"><i aria-hidden="true">{icon}</i><p>{challenge.replace(/____\.?$/, "")}</p><b>?</b></div></div>;
 }
 
 function VoteTokens({ state, answerId }: { state: GameState; answerId: string }) {
@@ -833,6 +811,15 @@ function VoteTokens({ state, answerId }: { state: GameState; answerId: string })
 function MedalWave({ ranks }: { ranks: number[] }) {
   const medals = ["🥇","🥈","🥉"];
   return <div className="medalWave" aria-label={`${ranks.length} medals`}>{[...ranks].sort((a,b)=>b-a).map((rank,i)=><i key={`${rank}-${i}`} style={{animationDelay:`${(2-rank)*.8+i*.08}s`}}>{medals[rank]}</i>)}</div>;
+}
+
+function RoundProgress({ round }: { round: number }) {
+  return <ol className="roundProgress" aria-label="Game progress">
+    {["Warm-up", "Punchlines", "Final Blessing"].map((label, index) =>
+      <li key={label} aria-current={round === index + 1 ? "step" : undefined} data-complete={round > index + 1}>
+        <span aria-hidden="true">{index + 1}</span>{label}
+      </li>)}
+  </ol>;
 }
 
 function RevealControls({ held, onHold, onNext }: { held: boolean; onHold: () => void; onNext: () => void }) {
