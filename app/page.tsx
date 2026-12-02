@@ -3,11 +3,11 @@
 import { useEffect, useRef, useState } from "react";
 
 type Player = { id: string; name: string; score: number };
-type Answer = { id: string; playerId: string; name: string; text: string; question: number };
+type Answer = { id: string; playerId: string; name: string; text: string; question: number; house?: boolean };
 type Matchup = { id: string; prompt: string; playerIds: string[] };
 type Announcer = { name: string; icon: string; line: string };
 type Phase = "home" | "lobby" | "countdown" | "prompt" | "vote-intro" | "vote" | "reveal" | "scores" | "final";
-type GameState = { phase: Phase; room: string; players: Player[]; round: number; prompts: string[]; promptHistory: string[]; matchups: Matchup[]; assignments: Record<string, number[]>; questionCount: 1 | 2; activeQuestion: number; answers: Answer[]; votes: Record<string, string>; lastPoints: Record<string, number>; lastMedals?: Record<string, number[]>; announcer?: Announcer; deadline?: number };
+type GameState = { phase: Phase; room: string; players: Player[]; round: number; prompts: string[]; promptHistory: string[]; matchups: Matchup[]; assignments: Record<string, number[]>; questionCount: 1 | 2; activeQuestion: number; answers: Answer[]; votes: Record<string, string>; lastPoints: Record<string, number>; lastMedals?: Record<string, number[]>; announcer?: Announcer; highlights?: Answer[]; callback?: string; deadline?: number };
 type PeerConnection = { peer: string; open: boolean; send: (data: unknown) => void; on: (event: string, cb: (data?: any) => void) => void; close: () => void };
 type PeerInstance = { id: string; on: (event: string, cb: (data?: any) => void) => void; connect: (id: string) => PeerConnection; destroy: () => void };
 
@@ -223,58 +223,24 @@ const CHRISTIAN_COMEDY_PROMPTS = [
   "The funniest possible ending to a very serious sermon: ____.",
 ];
 
-const PROMPT_TEMPLATES = [
-  "The worst slogan for {topic}: ____.", "A rejected mascot for {topic}: ____.",
-  "The secret password at {topic}: ____.", "The strangest rule at {topic}: ____.",
-  "The funniest thing overheard at {topic}: ____.", "A snack nobody expected at {topic}: ____.",
-  "The official dance move of {topic}: ____.", "A suspicious announcement at {topic}: ____.",
-  "The least helpful invention for {topic}: ____.", "A terrible souvenir from {topic}: ____.",
-  "The one thing guaranteed to cause giggles at {topic}: ____.", "A surprising new job at {topic}: ____.",
-  "The title of a reality show about {topic}: ____.", "A warning label for {topic}: ____.",
-  "The newest attraction at {topic}: ____.", "A nickname that {topic} definitely did not request: ____.",
-  "The most dramatic entrance at {topic}: ____.", "A rejected theme song for {topic}: ____.",
-  "The oddest item in the lost-and-found at {topic}: ____.", "The headline after a wild day at {topic}: ____.",
-  "The unofficial uniform at {topic}: ____.", "A sign that would confuse everyone at {topic}: ____.",
-  "The worst possible weather forecast for {topic}: ____.", "A new holiday inspired by {topic}: ____.",
-  "The souvenir T-shirt from {topic} says: ____.", "A tiny problem that became a huge deal at {topic}: ____.",
-  "The most unexpected sound at {topic}: ____.", "A silly reason to arrive late to {topic}: ____.",
-  "The best name for a food truck parked at {topic}: ____.", "A brand-new competition held at {topic}: ____.",
-  "The thing everyone pretends not to notice at {topic}: ____.", "A five-star review of {topic} would say: ____."
-];
-
-const PROMPT_TOPICS = [
-  "Noah's ark", "the church potluck", "the youth room", "Sunday school", "the Garden of Eden", "the wilderness campout", "Bethlehem", "Jericho", "the disciples' group chat", "Daniel's lion den", "David's sheep pasture", "Jonah's boat ride", "the manna food truck", "the church nursery", "worship-band rehearsal", "the ark gift shop", "a Bible-times Olympics", "the wise men's road trip", "Zacchaeus's treehouse", "the camel parking lot", "the choir loft", "the fellowship hall", "the church bake sale", "a shepherd convention", "the Red Sea beach day", "the promised-land welcome center", "the church picnic", "a Bible-character talent show", "the Sunday-morning coffee line", "the volunteer appreciation dinner", "a biblical petting zoo", "the greatest church game night ever"
-];
-
-const GENERAL_TOPICS = [
-  "the school cafeteria", "a family road trip", "the neighborhood block party", "a birthday party", "the grocery store", "a pet talent show", "the dentist's waiting room", "a camping trip", "the school bus", "a backyard barbecue", "a science fair", "the town parade", "a sleepover", "the local library", "a miniature golf course", "the zoo", "an amusement park", "a water park", "a cooking contest", "the lost-and-found", "a superhero headquarters", "a secret clubhouse", "a robot convention", "a pirate ship", "a space station", "the moon", "a time machine", "a haunted-but-friendly house", "a dragon's birthday", "a wizard school", "a fairy-tale castle", "a talking-animal town", "a snow day", "summer camp", "a family reunion", "a holiday dinner", "the first day of school", "picture day", "a spelling bee", "a school play", "a soccer game", "a bowling alley", "a skating rink", "a trampoline park", "a messy bedroom", "the kitchen at midnight", "a crowded elevator", "an airport", "a hotel breakfast", "a museum", "a toy store", "a candy factory", "a pizza restaurant", "an ice-cream truck", "a dog park", "a cat café", "a farm", "an underwater city", "a dinosaur theme park", "a cloud kingdom", "a tiny alien planet", "a video-game world", "a family game night", "the world's strangest office"
-];
-
-const GENERAL_PROMPT_TEMPLATES = [
-  "The worst thing to yell during {topic}: ____.", "A product nobody needs at {topic}: ____.",
-  "The title of a movie about {topic}: ____.", "A new flavor inspired by {topic}: ____.",
-  "The weirdest thing a tour guide could say at {topic}: ____.", "A terrible piece of advice for surviving {topic}: ____.",
-  "The number-one reason someone gets kicked out of {topic}: ____.", "A surprisingly useful superpower at {topic}: ____.",
-  "The most dramatic thing that could happen at {topic}: ____.", "A mystery smell discovered at {topic}: ____.",
-  "The name of a band formed at {topic}: ____.", "A ridiculous new world record set at {topic}: ____.",
-  "The last thing you want to hear at {topic}: ____.", "A secret menu item available only at {topic}: ____.",
-  "The oddest thing to bring home from {topic}: ____.", "A strange compliment someone might receive at {topic}: ____.",
-  "The worst name for a team from {topic}: ____.", "A rejected emoji representing {topic}: ____.",
-  "The plot twist nobody expected at {topic}: ____.", "The world's least convincing excuse for leaving {topic}: ____.",
-  "A new rule that would make {topic} much sillier: ____.", "The sound effect that should play during {topic}: ____.",
-  "A tiny villain whose evil plan involves {topic}: ____.", "The grand prize for winning at {topic}: ____.",
-  "What aliens would misunderstand about {topic}: ____.", "The first sentence in a children's book about {topic}: ____.",
-  "A headline nobody expected to read about {topic}: ____.", "The name of a perfume inspired by {topic}: ____.",
-  "A terrible thing to serve for lunch at {topic}: ____.", "A new dance craze that started at {topic}: ____.",
-  "The real reason everyone remembers {topic}: ____.", "A one-star review of {topic} would complain about: ____."
-];
-
 const PROMPT_LIBRARY = [
+  "Finish the announcement: The fellowship hall will close early due to ____.",
+  "The church lost-and-found has seventeen identical ____.",
+  "The sign by the last brownie reads: ____.",
+  "Name the food truck that only serves leftovers.",
+  "One thing you should never bring to a silent retreat: ____.",
+  "The youth group bus has a button labeled ____.",
+  "The least helpful sign at the church picnic: ____.",
+  "The church Wi-Fi password is definitely ____.",
+  "The family group chat needs a new name. What is it?",
+  "The school mascot's secret side job: ____.",
+  "Name a theme park ride inspired by cleaning your room.",
+  "The substitute teacher's first rule: ____.",
+  "The worst prize to win at a bake-off: ____.",
+  "The note taped to the broken vending machine says: ____.",
+  "The museum's newest exhibit is just one very fancy ____.",
   ...ONE_ANSWER_PROMPTS,
   ...CHRISTIAN_COMEDY_PROMPTS,
-  ...PROMPT_TEMPLATES.flatMap(template => PROMPT_TOPICS.map(topic => template.replace("{topic}", topic))),
-  ...PROMPT_TEMPLATES.flatMap(template => GENERAL_TOPICS.map(topic => template.replace("{topic}", topic))),
-  ...GENERAL_PROMPT_TEMPLATES.flatMap(template => GENERAL_TOPICS.map(topic => template.replace("{topic}", topic))),
 ];
 
 const BIBLE_ANNOUNCERS: Announcer[] = [
@@ -289,50 +255,73 @@ const BIBLE_ANNOUNCERS: Announcer[] = [
 ];
 
 const FINAL_LASH_PROMPTS = [
-  "WORD LASH: Invent a restaurant with this word in its name: MANNA",
-  "WORD LASH: Name a new roadside attraction using this word: CAMEL",
-  "WORD LASH: Create a movie title containing this word: HALLELUJAH",
-  "WORD LASH: Invent a helpful app with this word in its name: SHEPHERD",
-  "WORD LASH: Name a championship event using this word: POTLUCK",
-  "ACRO LASH: What could A.R.K. stand for?",
-  "ACRO LASH: What could B.I.G. stand for?",
-  "ACRO LASH: What could P.R.A.Y. stand for?",
-  "ACRO LASH: What could S.I.N. stand for?",
-  "ACRO LASH: What could F.I.S.H. stand for?",
-  "COMIC LASH: Noah looks over the side of the ark and says: ____.",
-  "COMIC LASH: David reaches into his bag and says to Goliath: ____.",
-  "COMIC LASH: Jonah wakes up inside the fish and announces: ____.",
-  "COMIC LASH: Moses sees the long wilderness road and says: ____.",
-  "COMIC LASH: Daniel enters the lions' den and whispers: ____.",
-  "WORD LASH: Invent a kitchen gadget with this word in its name: SPATULA",
-  "WORD LASH: Name a fancy hotel using this word: PENGUIN",
-  "WORD LASH: Create a scary movie title containing this word: HOMEWORK",
-  "WORD LASH: Invent a new holiday featuring this word: MUSTACHE",
-  "WORD LASH: Name a family restaurant using this word: SPACESHIP",
-  "WORD LASH: Invent a superhero with this word in the name: PANCAKE",
-  "WORD LASH: Name a dance craze using this word: SNEAKERS",
-  "WORD LASH: Create a website with this word in its name: PICKLE",
-  "ACRO LASH: What could P.E.T. stand for?",
-  "ACRO LASH: What could S.N.K. stand for?",
-  "ACRO LASH: What could S.C.H. stand for?",
-  "ACRO LASH: What could R.B.T. stand for?",
-  "ACRO LASH: What could P.Z.A. stand for?",
-  "ACRO LASH: What could F.A.M. stand for?",
-  "COMIC LASH: A squirrel opens a tiny briefcase and announces: ____.",
-  "COMIC LASH: The family dog walks into the kitchen wearing sunglasses and says: ____.",
-  "COMIC LASH: An alien tries pizza for the first time and declares: ____.",
-  "COMIC LASH: A superhero arrives thirty minutes late and explains: ____.",
-  "COMIC LASH: The principal opens the world's strangest lost-and-found box and says: ____.",
-  "COMIC LASH: A pirate discovers the treasure chest contains only: ____.",
-  "COMIC LASH: A robot attempts its first joke and says: ____.",
-  "COMIC LASH: A dinosaur cautiously enters a grocery store and asks: ____."
+  "MAGIC WORD: Invent a restaurant with this word in its name: MANNA",
+  "MAGIC WORD: Name a new roadside attraction using this word: CAMEL",
+  "MAGIC WORD: Create a movie title containing this word: HALLELUJAH",
+  "MAGIC WORD: Invent a helpful app with this word in its name: SHEPHERD",
+  "MAGIC WORD: Name a championship event using this word: POTLUCK",
+  "SECRET INITIALS: What could A.R.K. stand for?",
+  "SECRET INITIALS: What could B.I.G. stand for?",
+  "SECRET INITIALS: What could P.R.A.Y. stand for?",
+  "SECRET INITIALS: What could S.I.N. stand for?",
+  "SECRET INITIALS: What could F.I.S.H. stand for?",
+  "FREEZE FRAME: Noah looks over the side of the ark and says: ____.",
+  "FREEZE FRAME: David reaches into his bag and says to Goliath: ____.",
+  "FREEZE FRAME: Jonah wakes up inside the fish and announces: ____.",
+  "FREEZE FRAME: Moses sees the long wilderness road and says: ____.",
+  "FREEZE FRAME: Daniel enters the lions' den and whispers: ____.",
+  "MAGIC WORD: Invent a kitchen gadget with this word in its name: SPATULA",
+  "MAGIC WORD: Name a fancy hotel using this word: PENGUIN",
+  "MAGIC WORD: Create a scary movie title containing this word: HOMEWORK",
+  "MAGIC WORD: Invent a new holiday featuring this word: MUSTACHE",
+  "MAGIC WORD: Name a family restaurant using this word: SPACESHIP",
+  "MAGIC WORD: Invent a superhero with this word in the name: PANCAKE",
+  "MAGIC WORD: Name a dance craze using this word: SNEAKERS",
+  "MAGIC WORD: Create a website with this word in its name: PICKLE",
+  "SECRET INITIALS: What could P.E.T. stand for?",
+  "SECRET INITIALS: What could S.N.K. stand for?",
+  "SECRET INITIALS: What could S.C.H. stand for?",
+  "SECRET INITIALS: What could R.B.T. stand for?",
+  "SECRET INITIALS: What could P.Z.A. stand for?",
+  "SECRET INITIALS: What could F.A.M. stand for?",
+  "FREEZE FRAME: A squirrel opens a tiny briefcase and announces: ____.",
+  "FREEZE FRAME: The family dog walks into the kitchen wearing sunglasses and says: ____.",
+  "FREEZE FRAME: An alien tries pizza for the first time and declares: ____.",
+  "FREEZE FRAME: A superhero arrives thirty minutes late and explains: ____.",
+  "FREEZE FRAME: The principal opens the world's strangest lost-and-found box and says: ____.",
+  "FREEZE FRAME: A pirate discovers the treasure chest contains only: ____.",
+  "FREEZE FRAME: A robot attempts its first joke and says: ____.",
+  "FREEZE FRAME: A dinosaur cautiously enters a grocery store and asks: ____."
 ];
 
+const CALLBACK_PROMPTS = [
+  "At the church potluck, what happened right before someone said this?",
+  "On the youth group bus, what happened right before someone said this?",
+  "At the talent show, what happened right before someone said this?",
+  "At a family game night, what happened right before someone said this?",
+];
+const CALLBACK_PREFIX = "SECOND HELPING: ";
+const ROUND_NAMES = ["Warm-up", "Punchlines", "Final Blessing"];
+
+const WARMUP_PROMPTS = [
+  "The church potluck added a new rule: ____.",
+  "The fellowship hall vending machine only accepts ____.",
+  "The choir's surprise encore was called ____.",
+  "The lost-and-found's most mysterious item is ____.",
+  "The surprise ingredient in the winning chili: ____.",
+  "The pet talent show ended early because of ____.",
+  "The sign on the snack table says: ____.",
+  "The church picnic needs a new team name. What is it?",
+  "The youth group mascot refuses to leave home without ____.",
+];
+const WRITE_SECONDS = { 1: 30, 2: 60, 3: 45 };
+const VOTE_SECONDS = 12;
+const FINAL_VOTE_SECONDS = 20;
 const SAFETY_QUIPS = ["I was counting the camels.", "Ask me after the potluck.", "Manna made me do it.", "A very confused sheep.", "Insert joyful noise here.", "My answer is still wandering in the wilderness."];
 
 const COLORS = ["#ff6b5e", "#f3b43f", "#55c7a6", "#6f86ff", "#d36bec", "#ff8d4d"];
 const BIBLE_BADGES = ["🛶", "🐑", "🐟", "🕊️", "🌈", "⭐", "🪨", "🏺"];
-const GAME_VERSION = "2026.09.07.20";
+const GAME_VERSION = "2026.12.01.3";
 const clean = (value: string, max = 80) => value.replace(/[<>]/g, "").trim().slice(0, max);
 const makeRoom = () => Array.from({ length: 6 }, () => "ABCDEFGHJKLMNPQRSTUVWXYZ23456789"[Math.floor(Math.random() * 32)]).join("");
 const peerId = (room: string) => `amen-party-${room.toLowerCase()}`;
@@ -348,7 +337,7 @@ function normalizeState(raw: any): GameState {
     matchups: Array.isArray(raw?.matchups) ? raw.matchups : prompts.map((prompt, index) => ({ id: `legacy-${index}`, prompt, playerIds: players.map(p => p.id) })),
     assignments: raw?.assignments && typeof raw.assignments === "object" ? raw.assignments : Object.fromEntries(players.map(p => [p.id, fallbackIndexes])),
     questionCount, activeQuestion: Number(raw?.activeQuestion) || 0,
-    answers: Array.isArray(raw?.answers) ? raw.answers : [], votes: raw?.votes && typeof raw.votes === "object" ? raw.votes : {}, lastPoints: raw?.lastPoints && typeof raw.lastPoints === "object" ? raw.lastPoints : {}, lastMedals: raw?.lastMedals && typeof raw.lastMedals === "object" ? raw.lastMedals : {}, deadline: raw?.deadline,
+    answers: Array.isArray(raw?.answers) ? raw.answers : [], votes: raw?.votes && typeof raw.votes === "object" ? raw.votes : {}, lastPoints: raw?.lastPoints && typeof raw.lastPoints === "object" ? raw.lastPoints : {}, callback: typeof raw?.callback === "string" ? raw.callback : undefined, highlights: Array.isArray(raw?.highlights) ? raw.highlights : [], lastMedals: raw?.lastMedals && typeof raw.lastMedals === "object" ? raw.lastMedals : {}, deadline: raw?.deadline,
   };
 }
 
@@ -392,7 +381,7 @@ export default function Home() {
   useEffect(() => { if (state.phase === "prompt") { setAnswers(["", ""]); setSubmitted(false); setStatus(""); } }, [state.phase, state.round]);
   useEffect(() => {
     if (mode !== "host" || state.phase !== "countdown" || !state.deadline) return;
-    const timer = window.setTimeout(() => broadcast({ ...stateRef.current, phase: "prompt", deadline: Date.now() + (stateRef.current.round === 3 ? 45000 : 80000) }), Math.max(0, state.deadline - Date.now()));
+    const timer = window.setTimeout(() => broadcast({ ...stateRef.current, phase: "prompt", deadline: Date.now() + (WRITE_SECONDS[stateRef.current.round as 1 | 2 | 3] * 1000) }), Math.max(0, state.deadline - Date.now()));
     return () => window.clearTimeout(timer);
   }, [mode, state.phase, state.deadline]);
   useEffect(() => {
@@ -402,7 +391,11 @@ export default function Home() {
   }, [mode, state.phase, state.deadline]);
   useEffect(() => {
     if (mode !== "host" || state.phase !== "vote-intro" || !state.deadline) return;
-    const timer = window.setTimeout(() => broadcast({ ...stateRef.current, phase: "vote", deadline: Date.now() + 20000 }), Math.max(0, state.deadline - Date.now()));
+    const timer = window.setTimeout(() => {
+      const current = stateRef.current;
+      const seconds = current.round === 3 ? FINAL_VOTE_SECONDS : VOTE_SECONDS;
+      broadcast({ ...current, phase: "vote", deadline: Date.now() + seconds * 1000 });
+    }, Math.max(0, state.deadline - Date.now()));
     return () => window.clearTimeout(timer);
   }, [mode, state.phase, state.deadline]);
   useEffect(() => {
@@ -474,25 +467,25 @@ export default function Home() {
     if (msg.type === "answer" && current.phase === "prompt" && !current.answers.some(a => a.playerId === msg.playerId)) {
       const p = current.players.find(x => x.id === msg.playerId); if (!p) return;
       const assigned = current.assignments[p.id] || [];
-      const texts = (Array.isArray(msg.texts) ? msg.texts : []).slice(0, assigned.length).map((text: unknown) => clean(String(text || ""), 100)).filter(Boolean);
-      if (!assigned.length || texts.length !== assigned.length) { conn.send({ type: "answer-error", message: `Please answer ${assigned.length === 1 ? "the question" : "both questions"}.` }); return; }
-      const received = texts.map((text: string, index: number) => ({ id: `${p.id}-${current.round}-${assigned[index]}`, playerId: p.id, name: p.name, text, question: assigned[index] }));
+      const texts: string[] = (Array.isArray(msg.texts) ? msg.texts : []).slice(0, assigned.length).map((text: unknown) => clean(String(text || ""), 100));
+      if (!assigned.length || !texts.some(Boolean)) { conn.send({ type: "answer-error", message: `Please write at least one answer.` }); return; }
+      const received = texts.map((text: string, index: number) => ({ id: `${p.id}-${current.round}-${assigned[index]}`, playerId: p.id, name: p.name, text, question: assigned[index] })).filter(answer => answer.text);
       const next = { ...current, answers: [...current.answers, ...received] };
       broadcast(next);
       conn.send({ type: "answer-accepted", round: current.round });
       const assignedPlayers = next.players.filter(player => next.assignments[player.id]?.length).length;
-      if (new Set(next.answers.map(a => a.playerId)).size === assignedPlayers && assignedPlayers > 1) setTimeout(() => beginVote(next), 500);
+      if (new Set(next.answers.map(a => a.playerId)).size === assignedPlayers && assignedPlayers > 1) beginVote(next);
       return;
     }
     if (msg.type === "vote") {
       if (current.phase !== "vote") { conn.send({ type: "vote-error", message: "Voting is not open yet." }); return; }
       const matchup = current.matchups[current.activeQuestion];
       const chosenAnswer = current.answers.find(a => a.id === msg.choice && a.question === current.activeQuestion);
-      if (!chosenAnswer) { conn.send({ type: "vote-error", message: "That answer is no longer available. Please choose again." }); return; }
+      if (!chosenAnswer || chosenAnswer.house) { conn.send({ type: "vote-error", message: "That answer is no longer available. Please choose again." }); return; }
       if (current.round === 3) {
         const finalists = current.players.filter(p => current.assignments[p.id]?.length);
         if (!current.assignments[msg.playerId]?.length) { conn.send({ type: "vote-error", message: "You joined after the final round began." }); return; }
-        const medalCount = finalists.length <= 4 ? 2 : 3;
+        const medalCount = availableMedals(current, msg.playerId);
         const rank = Number(msg.rank);
         const voterPrefix = `${msg.playerId}:${current.round}:${current.activeQuestion}:`;
         if (!Number.isInteger(rank) || rank < 0 || rank >= medalCount) { conn.send({ type: "vote-error", message: "Please choose the highlighted medal." }); return; }
@@ -502,18 +495,18 @@ export default function Home() {
         if (current.votes[key]) { conn.send({ type: "vote-accepted", final: true, rank }); return; }
         const next = { ...current, votes: { ...current.votes, [key]: msg.choice } }; broadcast(next);
         conn.send({ type: "vote-accepted", final: true, rank });
-        const expected = finalists.length * medalCount;
-        if (Object.keys(next.votes).length >= expected) setTimeout(() => reveal(next), 350);
+        const expected = finalists.reduce((total, player) => total + availableMedals(current, player.id), 0);
+        if (Object.keys(next.votes).length >= expected) reveal(next);
         return;
       }
-      const outsideVoters = current.players.filter(p => !matchup?.playerIds.includes(p.id));
-      if (matchup?.playerIds.includes(msg.playerId)) { conn.send({ type: "vote-error", message: "This is your matchup, so you sit this vote out." }); return; }
+      const outsideVoters = eligibleVoters(current);
+      if ((!isSharedVote(current) && matchup?.playerIds.includes(msg.playerId)) || chosenAnswer.playerId === msg.playerId) { conn.send({ type: "vote-error", message: "This is your matchup, so you sit this vote out." }); return; }
       const key = `${msg.playerId}:${current.round}:${current.activeQuestion}`;
       if (current.votes[key]) { conn.send({ type: "vote-accepted" }); return; }
       const next = { ...current, votes: { ...current.votes, [key]: msg.choice } }; broadcast(next);
       conn.send({ type: "vote-accepted" });
       const connectedVoters = outsideVoters.filter(p => connections.current.get(p.id)?.open);
-      if (Object.keys(next.votes).length >= connectedVoters.length) setTimeout(() => reveal(next), 350);
+      if (Object.keys(next.votes).length >= connectedVoters.length) reveal(next);
       return;
     }
   }
@@ -613,43 +606,51 @@ export default function Home() {
     if (source.players.length < 3) { setStatus("Invite at least 3 players to start."); return; }
     setStatus("");
     const nextRoundNumber = source.round + 1;
-    if (nextRoundNumber === 3) {
-      const prompt = FINAL_LASH_PROMPTS[Math.floor(Math.random() * FINAL_LASH_PROMPTS.length)];
+    if (nextRoundNumber === 1 || nextRoundNumber === 3 || source.players.length === 3) {
+      const callback = nextRoundNumber === 3 ? source.highlights?.at(-1)?.text : undefined;
+      const pool = callback ? CALLBACK_PROMPTS.map(prompt => CALLBACK_PREFIX + prompt) : nextRoundNumber === 1 ? WARMUP_PROMPTS : nextRoundNumber === 3 ? FINAL_LASH_PROMPTS : PROMPT_LIBRARY;
+      const fresh = pool.filter(item => !source.promptHistory.includes(item));
+      const choices = fresh.length ? fresh : pool;
+      const prompt = choices[Math.floor(Math.random() * choices.length)];
       const assignments = Object.fromEntries(source.players.map(p => [p.id, [0]]));
-      const matchups = [{ id: "final-lash", prompt, playerIds: source.players.map(p => p.id) }];
-      broadcast({ ...source, phase: "countdown", round: 3, prompts: [prompt], promptHistory: [...source.promptHistory, prompt].slice(-25), matchups, assignments, questionCount: 1, activeQuestion: 0, answers: [], votes: {}, lastPoints: {}, lastMedals: {}, announcer: undefined, deadline: Date.now() + 10000 });
+      const matchups = [{ id: "shared-" + nextRoundNumber, prompt, playerIds: source.players.map(p => p.id) }];
+      broadcast({ ...source, phase: "countdown", round: nextRoundNumber, callback, prompts: [prompt], promptHistory: [...source.promptHistory, prompt].slice(-25), matchups, assignments, questionCount: 1, activeQuestion: 0, answers: [], votes: {}, lastPoints: {}, lastMedals: {}, announcer: undefined, deadline: Date.now() + (nextRoundNumber === 1 ? 1800 : nextRoundNumber === 3 ? 8500 : 2500) });
       return;
     }
-    const questionCount: 1 | 2 = 2;
     const shuffled = [...source.players];
     for (let i = shuffled.length - 1; i > 0; i--) { const j = Math.floor(Math.random() * (i + 1)); [shuffled[i], shuffled[j]] = [shuffled[j], shuffled[i]]; }
     const matchups: Matchup[] = [];
     const recent = new Set((source.promptHistory || []).slice(-25));
     const roundPrompts = new Set<string>();
     const assignments: Record<string, number[]> = Object.fromEntries(source.players.map(p => [p.id, []]));
-    shuffled.forEach((player, index) => {
-      const opponent = shuffled[(index + 1) % shuffled.length];
+    for (let index = 0; index < shuffled.length; ) {
+      const count = shuffled.length - index === 3 ? 3 : 2;
+      const contestants = shuffled.slice(index, index + count);
       const available = PROMPT_LIBRARY.filter(prompt => !recent.has(prompt) && !roundPrompts.has(prompt));
       const prompt = available[Math.floor(Math.random() * available.length)];
       roundPrompts.add(prompt);
-      matchups.push({ id: `${source.round + 1}-${index}`, prompt, playerIds: [player.id, opponent.id] });
-      assignments[player.id].push(index);
-      assignments[opponent.id].push(index);
-    });
+      for (const contestant of contestants) assignments[contestant.id].push(matchups.length);
+      matchups.push({ id: `${nextRoundNumber}-${index}`, prompt, playerIds: contestants.map(contestant => contestant.id) });
+      index += count;
+    }
     const prompts = matchups.map(m => m.prompt);
-    broadcast({ ...source, phase: "countdown", round: nextRoundNumber, prompts, promptHistory: [...(source.promptHistory || []), ...prompts].slice(-25), matchups, assignments, questionCount, activeQuestion: 0, answers: [], votes: {}, lastPoints: {}, lastMedals: {}, announcer: undefined, deadline: Date.now() + 10000 });
+    broadcast({ ...source, phase: "countdown", round: nextRoundNumber, prompts, promptHistory: [...source.promptHistory, ...prompts].slice(-25), matchups, assignments, questionCount: 1, activeQuestion: 0, answers: [], votes: {}, lastPoints: {}, lastMedals: {}, announcer: undefined, deadline: Date.now() + 2500 });
   }
   function beginVote(source = stateRef.current) {
     if (source.phase !== "prompt") return;
+    if (source.round === 1) {
+      broadcast({ ...source, phase: "reveal", deadline: Date.now() + 8000 });
+      return;
+    }
     const answers = [...source.answers];
     source.matchups.forEach((matchup, question) => matchup.playerIds.forEach((id, index) => {
       if (!answers.some(a => a.playerId === id && a.question === question)) {
         const player = source.players.find(p => p.id === id);
-        if (player) answers.push({ id: `${id}-${source.round}-${question}-safety`, playerId: id, name: player.name, text: SAFETY_QUIPS[(question + index + source.round) % SAFETY_QUIPS.length], question });
+        if (player) answers.push({ id: `${id}-${source.round}-${question}-safety`, playerId: id, name: player.name, text: SAFETY_QUIPS[(question + index + source.round) % SAFETY_QUIPS.length], question, house: true });
       }
     }));
     const announcer = BIBLE_ANNOUNCERS[Math.floor(Math.random() * BIBLE_ANNOUNCERS.length)];
-    broadcast({ ...source, answers, phase: "vote-intro", activeQuestion: 0, votes: {}, lastPoints: {}, lastMedals: {}, announcer, deadline: Date.now() + 4000 });
+    broadcast({ ...source, answers, phase: "vote-intro", activeQuestion: 0, votes: {}, lastPoints: {}, lastMedals: {}, announcer, deadline: Date.now() + 1800 });
   }
   function reveal(source = stateRef.current) {
     const lastPoints: Record<string, number> = {};
@@ -663,31 +664,50 @@ export default function Home() {
       const contenders = source.answers.filter(a => a.question === source.activeQuestion);
       const totalVotes = contenders.reduce((sum, a) => sum + (counts[a.id] || 0), 0);
       const topVotes = Math.max(0, ...contenders.map(a => counts[a.id] || 0));
-      const multiplier = source.round === 2 ? 2 : 1;
+      const multiplier = (source.round === 2 ? 2 : 1) * (isSharedVote(source) ? 1 : (source.matchups[source.activeQuestion]?.playerIds.length ?? 2) / 2);
       contenders.forEach(a => {
         const votePoints = totalVotes ? Math.round((counts[a.id] || 0) / totalVotes * 1000) * multiplier : 0;
         const won = topVotes > 0 && (counts[a.id] || 0) === topVotes;
-        const unanimous = totalVotes > 0 && (counts[a.id] || 0) === totalVotes;
+        const unanimous = totalVotes > 1 && (counts[a.id] || 0) === totalVotes;
         lastPoints[a.id] = votePoints + (won ? (unanimous ? 250 : 100) * multiplier : 0);
       });
     }
+    const winner = source.answers.filter(answer => !answer.house && answer.question === source.activeQuestion && lastPoints[answer.id] > 0)
+      .sort((a, b) => lastPoints[b.id] - lastPoints[a.id])[0];
+    const highlights = winner ? [...(source.highlights ?? []), winner].slice(-2) : source.highlights;
     const players = source.players.map(p => ({ ...p, score: p.score + source.answers.filter(a => a.playerId === p.id && a.question === source.activeQuestion).reduce((sum, a) => sum + (lastPoints[a.id] || 0), 0) }));
-    broadcast({ ...source, phase: "reveal", players, lastPoints, lastMedals, deadline: Date.now() + (source.round === 3 ? 9000 : 6000) });
+    broadcast({ ...source, phase: "reveal", players, highlights, lastPoints, lastMedals, deadline: Date.now() + (source.round === 3 ? 7000 : 4500) });
   }
   function nextRound() {
     const current = stateRef.current;
-    if (current.activeQuestion < current.matchups.length - 1) { const announcer = BIBLE_ANNOUNCERS[Math.floor(Math.random() * BIBLE_ANNOUNCERS.length)]; broadcast({ ...current, phase: "vote-intro", activeQuestion: current.activeQuestion + 1, votes: {}, announcer, deadline: Date.now() + 3000 }); return; }
-    broadcast({ ...current, phase: "scores", deadline: Date.now() + 7000 });
+    if (current.phase !== "reveal") return;
+    if (current.round === 1) { startRound(current); return; }
+    if (current.activeQuestion < current.matchups.length - 1) {
+      broadcast({ ...current, phase: "vote", activeQuestion: current.activeQuestion + 1, votes: {}, deadline: Date.now() + VOTE_SECONDS * 1000 });
+      return;
+    }
+    broadcast({ ...current, phase: "scores", deadline: Date.now() + 4000 });
   }
   function continueAfterScores() {
     const current = stateRef.current;
     current.round >= 3 ? broadcast({ ...current, phase: "final" }) : startRound(current);
   }
-  function submitAnswer() { const conn = connections.current.get("host"); const count = state.assignments[playerId.current]?.length || 0; const required = answers.slice(0, count); if (!conn?.open || !count || required.some(a => !a.trim())) { setStatus(`Please answer ${count === 1 ? "the question" : "both questions"}.`); return; } setStatus("Sending answers…"); conn.send({ type: "answer", playerId: playerId.current, texts: required }); }
+  function rematch() {
+    const current = stateRef.current;
+    if (current.phase !== "final") return;
+    broadcast({ ...current, phase: "lobby", round: 0, players: current.players.map(player => ({ ...player, score: 0 })),
+      prompts: [], matchups: [], assignments: {}, activeQuestion: 0, answers: [], votes: {},
+      lastPoints: {}, lastMedals: {}, highlights: [], callback: undefined, announcer: undefined, deadline: undefined });
+  }
+  function holdReveal() {
+    const current = stateRef.current;
+    if (current.phase === "reveal") broadcast({ ...current, deadline: undefined });
+  }
+  function submitAnswer() { const conn = connections.current.get("host"); const count = state.assignments[playerId.current]?.length || 0; const required = answers.slice(0, count); if (!conn?.open || !count || !required.some(a => a.trim())) { setStatus("Write at least one answer."); return; } setStatus("Sending answers…"); conn.send({ type: "answer", playerId: playerId.current, texts: required }); }
   function submitVote(choice: string, rank?: number) { const conn = connections.current.get("host"); if (!conn?.open || (voted && state.round !== 3)) return; setStatus("Recording vote…"); conn.send({ type: "vote", playerId: playerId.current, choice, rank }); }
 
   const sortedPlayers = [...state.players].sort((a,b) => b.score - a.score);
-  if (mode === "host") return <HostView state={state} players={sortedPlayers} status={status} onStart={() => startRound()} onVote={beginVote} onNext={nextRound} onContinue={continueAfterScores} />;
+  if (mode === "host") return <HostView state={state} players={sortedPlayers} status={status} onStart={() => startRound()} onVote={beginVote} onNext={nextRound} onHold={holdReveal} onRematch={rematch} />;
   if (mode === "player") return <PlayerView state={state} me={playerId.current} answers={answers} setAnswers={setAnswers} submitted={submitted} voted={voted} onAnswer={submitAnswer} onVote={submitVote} status={status} />;
 
   return <main className="landing">
@@ -695,32 +715,36 @@ export default function Home() {
     <div className="landingBurst" aria-hidden="true"/>
     <nav><div className="brand"><span className="spark">✦</span> GOOD WORD</div><div className="tag">A party game for good people</div></nav>
     <section className="hero">
-      <div className="onAir"><i/> LIVE FROM THE FELLOWSHIP HALL</div>
-      <div className="eyebrow">CHURCH NIGHT JUST GOT FUNNIER</div>
+      <div className="onAir">LIVE FROM THE FELLOWSHIP HALL</div>
       <h1><span>THE</span> GOOD WORD<br/><em>GAME SHOW!</em></h1>
-      <p className="lede">A hilarious, wholesome battle of wit for youth groups, small groups, and anyone who knows the potluck is the real main event.</p>
+      <p className="lede">Write a punchline on your phone. Vote for your favorite. See who brings down the fellowship hall.</p>
       {screen === "landing" ? <div className="actions"><button className="primary" onClick={hostGame}>HOST A GAME <span>→</span></button><button className="secondary" onClick={() => setScreen("join")}>JOIN A ROOM</button></div> :
       <div className="joinCard"><label>ROOM CODE<input autoFocus value={roomInput} onChange={e => setRoomInput(e.target.value.toUpperCase().replace(/[^A-Z0-9]/g, "").slice(0,6))} placeholder="ABC123" /></label><label>YOUR NAME<input value={name} onChange={e => setName(e.target.value.slice(0,18))} placeholder="Esther" onKeyDown={e => e.key === "Enter" && joinGame()} /></label><button className="primary" onClick={joinGame}>LET’S GO <span>→</span></button><button className="back" onClick={() => setScreen("landing")}>← Back</button></div>}
       {status && <p className="status" role="alert">{status}</p>}
     </section>
-    <div className="promptCard"><span>TONIGHT’S PROMPT</span><p>“The disciples’ group chat was definitely called…”</p><div className="fakeAnswer">Bread &amp; Besties <b>+300</b></div></div>
+    <div className="promptCard"><span>TRY A PROMPT</span><p>The disciples’ group chat was definitely called ____.</p><div className="fakeAnswer">Bread &amp; Besties</div></div>
     <footer><span>3 rounds · 3–10 players · all ages</span><span>Made for laughs, built with grace.</span></footer>
   </main>;
 }
 
-function HostView({ state, players, status, onStart, onVote, onNext, onContinue }: { state: GameState; players: Player[]; status: string; onStart: () => void; onVote: () => void; onNext: () => void; onContinue: () => void }) {
-  const activeMatchup = state.matchups[state.activeQuestion];
-  const outsideVoters = state.players.filter(p => !activeMatchup?.playerIds.includes(p.id));
-  const finalistCount = state.players.filter(p => state.assignments[p.id]?.length).length;
-  const expectedVotes = state.round === 3 ? finalistCount * (finalistCount <= 4 ? 2 : 3) : outsideVoters.length;
-  return <main className="game host"><header className="gameHeader"><div className="brand"><span className="spark">✦</span> GOOD WORD</div><div className="roomPill">JOIN AT THIS SITE · CODE <b>{state.room}</b></div></header>
+function HostView({ state, players, status, onStart, onVote, onNext, onHold, onRematch }: { state: GameState; players: Player[]; status: string; onStart: () => void; onVote: () => void; onNext: () => void; onHold: () => void; onRematch: () => void }) {
+  const outsideVoters = eligibleVoters(state);
+  const expectedVotes = state.round === 3 ? state.players.reduce((total, player) => total + availableMedals(state, player.id), 0) : outsideVoters.length;
+  return <main className="game host" data-round={state.round}><header className="gameHeader"><div className="brand"><span className="spark">✦</span> GOOD WORD</div><div className="roomPill">JOIN AT THIS SITE · CODE <b>{state.room}</b></div></header>
+    {state.round > 0 && <RoundProgress round={state.round} />}
     {state.phase === "lobby" && <section className="center"><div className="eyebrow">THE FLOCK IS GATHERING</div><h2>Room <em>{state.room}</em></h2><p>Players join with the room code and their name.</p><div className="playerGrid">{players.map((p,i) => <div className="playerChip" key={p.id} style={{"--chip":COLORS[i%COLORS.length]} as React.CSSProperties}><i>{BIBLE_BADGES[i%BIBLE_BADGES.length]}</i>{p.name}</div>)}{players.length === 0 && <div className="waiting">Waiting for the first player…</div>}</div><button className="primary" onClick={onStart}>START GAME <span>→</span></button>{status && <p className="status">{status}</p>}</section>}
-    {state.phase === "countdown" && <section className="center bubblyTransition"><div className="bubble b1"/><div className="bubble b2"/><div className="bubble b3"/><div className="eyebrow">ROUND {state.round} IS BUBBLING UP</div><h2>Get ready!</h2><Countdown deadline={state.deadline} /></section>}
-    {state.phase === "prompt" && <section className="center round"><div className="eyebrow">{state.round === 3 ? "THE FINAL BLESSING · EVERYONE ANSWERS · 45 SECONDS" : `ROUND ${state.round} OF 3 · TWO QUESTIONS · 80 SECONDS`}</div><Countdown deadline={state.deadline} /><div className="assignmentSplash"><b>{state.round === 3 ? "ALL" : state.matchups.length}</b><span>{state.round === 3 ? "PLAYERS · ONE SHARED CHALLENGE" : "HEAD-TO-HEAD MATCHUPS"}</span><p>{state.round === 3 ? "Every answer will compete in the medal vote." : "Each prompt is shared only with its two contestants."}</p></div><p>{new Set(state.answers.map(a => a.playerId)).size} of {state.players.filter(p => state.assignments[p.id]?.length).length} players answered</p><div className="progress"><i style={{width:`${state.players.length ? new Set(state.answers.map(a => a.playerId)).size/state.players.length*100 : 0}%`}} /></div><button className="secondary light" disabled={new Set(state.answers.map(a => a.playerId)).size < 2} onClick={() => onVote()}>START VOTING</button></section>}
-    {state.phase === "vote" && <section className="center round voteStage"><div className="eyebrow">{state.round === 3 ? "THE FINAL BLESSING · AWARD YOUR MEDALS" : `MATCHUP ${state.activeQuestion + 1} OF ${state.matchups.length} · 20 SECONDS TO VOTE`}</div><div className="voteTimer"><Countdown deadline={state.deadline} /></div>{state.round === 3 ? <FinalPromptDisplay prompt={state.prompts[0]} /> : <h2>{state.prompts[state.activeQuestion]}</h2>}<div className={`answerGrid ${state.round === 3 ? "finalAnswers" : ""}`}>{state.answers.filter(a=>a.question===state.activeQuestion).map((a,i) => <div className="answerCard bounceIn" style={{animationDelay:`${i*.1}s`}} key={a.id}>{a.text}</div>)}</div><p>{Object.keys(state.votes).length} of {expectedVotes} {state.round === 3 ? "medals" : "eligible votes"} are in</p><div className="autoReveal">RESULTS REVEAL AUTOMATICALLY</div></section>}
-    {state.phase === "reveal" && <section className="center round revealStage"><Confetti /><div className="winnerBurst">{state.round === 3 ? "FINAL BLESSINGS!" : isUnanimous(state) ? "PERFECT PRAISE!" : "HOLY MOLY!"}</div><div className="eyebrow">{state.round === 3 ? "BRONZE · SILVER · GOLD" : `MATCHUP ${state.activeQuestion + 1} OF ${state.matchups.length} · THE GOOD WORD GOES TO…`}</div>{state.round === 3 ? <FinalPromptDisplay prompt={state.prompts[0]} /> : <h2>{state.prompts[state.activeQuestion]}</h2>}<div className={`answerGrid ${state.round === 3 ? "finalAnswers" : ""}`}>{[...state.answers].filter(a=>a.question===state.activeQuestion).sort((a,b) => (state.lastPoints[b.id] || 0)-(state.lastPoints[a.id] || 0)).map((a,i) => <div className={`answerCard result ${i===0 ? "winner" : ""}`} key={a.id}><p>{a.text}</p>{state.round === 3 ? <MedalWave ranks={state.lastMedals?.[a.id] || []} /> : <VoteTokens state={state} answerId={a.id} />}<span>{BIBLE_BADGES[state.players.findIndex(p=>p.id===a.playerId)%BIBLE_BADGES.length]} {a.name}</span>{state.round < 3 && <small>{votePercent(state,a.id)}% of the vote</small>}<b>+<AnimatedNumber value={state.lastPoints[a.id] || 0} delay={state.round === 3 ? 3000 : 900} /> pts</b></div>)}</div><div className="autoReveal">{state.activeQuestion < state.matchups.length - 1 ? "NEXT MATCHUP IS COMING UP…" : "ROUND SCORES ARE COMING UP…"}</div></section>}
+    {state.phase === "countdown" && <RoundIntro state={state} host />}
+    {state.phase === "prompt" && <section className="center round"><div className="eyebrow">{state.round === 3 ? "THE FINAL BLESSING · EVERYONE ANSWERS · 45 SECONDS" : state.round === 1 ? "WARM-UP · ONE PROMPT · 30 SECONDS" : `ROUND 2 OF 3 · ${state.questionCount === 1 ? "ONE QUESTION" : "TWO QUESTIONS"} · 60 SECONDS`}</div><Countdown deadline={state.deadline} /><div className="assignmentSplash"><b>{state.round !== 2 || isSharedVote(state) ? "ALL" : state.matchups.length}</b><span>{state.round !== 2 || isSharedVote(state) ? "PLAYERS · ONE SHARED CHALLENGE" : "MATCHUPS"}</span><p>{state.round === 1 ? state.prompts[0] : state.round === 3 ? "Vote for your favorite answers with medals." : isSharedVote(state) ? state.prompts[0] : "Each player gets one prompt."}</p></div><p>{new Set(state.answers.map(a => a.playerId)).size} of {state.players.filter(p => state.assignments[p.id]?.length).length} players answered</p><div className="progress"><i style={{width:`${state.players.length ? new Set(state.answers.map(a => a.playerId)).size/state.players.length*100 : 0}%`}} /></div><button className="secondary light" disabled={new Set(state.answers.map(a => a.playerId)).size < 2} onClick={() => onVote()}>{state.round === 1 ? "SHOW ANSWERS" : "START VOTING"}</button></section>}
+    {state.phase === "vote" && <section className="center round voteStage"><div className="eyebrow">{state.round === 3 ? "THE FINAL BLESSING · AWARD YOUR MEDALS" : `MATCHUP ${state.activeQuestion + 1} OF ${state.matchups.length} · ${VOTE_SECONDS} SECONDS TO VOTE`}</div><div className="voteTimer"><Countdown deadline={state.deadline} /></div>{state.round === 3 ? <FinalPromptDisplay prompt={state.prompts[0]} callback={state.callback} /> : <h2>{state.prompts[state.activeQuestion]}</h2>}<div className={`answerGrid ${state.round === 3 ? "finalAnswers" : ""}`}>{state.answers.filter(a=>a.question===state.activeQuestion).map((a,i) => <div className="answerCard bounceIn" style={{animationDelay:`${i*.1}s`}} key={a.id}>{a.text}{a.house && <small> · House quip</small>}</div>)}</div><p>{Object.keys(state.votes).length} of {expectedVotes} {state.round === 3 ? "medals" : "eligible votes"} are in</p><div className="autoReveal">RESULTS REVEAL AUTOMATICALLY</div></section>}
+    {state.phase === "reveal" && state.round === 1 && <section className="center round revealStage">
+      <div className="eyebrow">THE WARM-UP</div><h2>{state.prompts[0]}</h2>
+      <div className="answerGrid">{state.answers.map(answer => <div className="answerCard result" key={answer.id}><p>{answer.text}</p><small>{answer.name}</small></div>)}</div>
+      {!state.answers.length && <p>On to the next round!</p>}
+      <RevealControls held={!state.deadline} onHold={onHold} onNext={onNext} />
+    </section>}
+    {state.phase === "reveal" && state.round !== 1 && <section className="center round revealStage"><Confetti /><div className="winnerBurst">{state.round === 3 ? "FINAL BLESSINGS!" : isUnanimous(state) ? "PERFECT PRAISE!" : "HOLY MOLY!"}</div><div className="eyebrow">{state.round === 3 ? "BRONZE · SILVER · GOLD" : `MATCHUP ${state.activeQuestion + 1} OF ${state.matchups.length} · THE GOOD WORD GOES TO…`}</div>{state.round === 3 ? <FinalPromptDisplay prompt={state.prompts[0]} callback={state.callback} /> : <h2>{state.prompts[state.activeQuestion]}</h2>}<div className={`answerGrid ${state.round === 3 ? "finalAnswers" : ""}`}>{[...state.answers].filter(a=>a.question===state.activeQuestion).sort((a,b) => (state.lastPoints[b.id] || 0)-(state.lastPoints[a.id] || 0)).map((a,i) => <div className={`answerCard result ${i===0 && state.lastPoints[a.id] > 0 ? "winner" : ""}`} key={a.id}><p>{a.text}</p>{state.round === 3 ? <MedalWave ranks={state.lastMedals?.[a.id] || []} /> : <VoteTokens state={state} answerId={a.id} />}<span>{BIBLE_BADGES[state.players.findIndex(p=>p.id===a.playerId)%BIBLE_BADGES.length]} {a.house ? "House quip" : a.name}</span>{state.round < 3 && <small>{votePercent(state,a.id)}% of the vote</small>}<b>+<AnimatedNumber value={state.lastPoints[a.id] || 0} delay={state.round === 3 ? 3000 : 900} /> pts</b></div>)}</div><RevealControls held={!state.deadline} onHold={onHold} onNext={onNext} /></section>}
     {state.phase === "scores" && <section className="center standings"><div className="eyebrow">ROUND {state.round} OF 3 COMPLETE</div><h2>Here’s where<br/><em>everybody stands.</em></h2><div className="leaderboard animatedBoard">{players.map((p,i) => <div key={p.id} style={{animationDelay:`${i*.12}s`}}><span>{BIBLE_BADGES[state.players.findIndex(x=>x.id===p.id)%BIBLE_BADGES.length]} {i+1}</span><b>{p.name}</b><strong><AnimatedNumber value={p.score} delay={i*120} /></strong></div>)}</div><div className="autoReveal">{state.round >= 3 ? "GRAND WINNER COMING UP…" : `ROUND ${state.round+1} IS COMING UP…`}</div></section>}
-    {state.phase === "final" && <section className="center finalWinner"><Confetti /><div className="crown">♛</div><div className="eyebrow">THE GRAND WINNER</div><h2><em>{players[0]?.name || "Everybody"}</em></h2><p>{players[0]?.score || 0} glorious points</p><div className="leaderboard">{players.map((p,i) => <div key={p.id}><span>{i+1}</span><b>{p.name}</b><strong>{p.score}</strong></div>)}</div><button className="primary" onClick={() => location.reload()}>PLAY AGAIN <span>↻</span></button></section>}
+    {state.phase === "final" && <section className="center finalWinner"><Confetti /><div className="crown">♛</div><div className="eyebrow">THE GRAND WINNER</div><h2><em>{players[0]?.name || "Everybody"}</em></h2><p>{players[0]?.score || 0} glorious points</p><div className="leaderboard">{players.map((p,i) => <div key={p.id}><span>{i+1}</span><b>{p.name}</b><strong>{p.score}</strong></div>)}</div><div className="answerGrid">{state.highlights?.map((answer, index) => <div className="answerCard result" key={index}><p>{answer.text}</p><small>{answer.name}</small></div>)}</div><button className="primary" onClick={onRematch}>REMATCH <span>↻</span></button></section>}
     {state.phase === "vote-intro" && <VoteIntro announcer={state.announcer} />}
   </main>;
 }
@@ -729,14 +753,16 @@ function PlayerView({ state, me, answers, setAnswers, submitted, voted, onAnswer
   const myName = state.players.find(p => p.id === me)?.name || "Player";
   const assigned = state.assignments?.[me] || [];
   const activeMatchup = state.matchups?.[state.activeQuestion];
-  const hasOutsideVoters = state.players.some(p => !activeMatchup?.playerIds.includes(p.id));
-  const sittingOut = hasOutsideVoters && activeMatchup?.playerIds.includes(me);
+  const sittingOut = !isSharedVote(state) && activeMatchup?.playerIds.includes(me);
   return <main className="phone"><header><div className="brand"><span className="spark">✦</span> GOOD WORD</div><span>{myName}</span></header>
+    {state.round > 0 && <RoundProgress round={state.round} />}
     {state.phase === "lobby" && <section><div className="bigIcon">✓</div><h2>You’re in!</h2><p>Look up at the host screen. The game will begin soon.</p><div className="miniPlayers">{state.players.map((p,i) => <span key={p.id}>{BIBLE_BADGES[i%BIBLE_BADGES.length]} {p.name}</span>)}</div></section>}
-    {state.phase === "countdown" && <section className="bubblyTransition"><div className="bubble b1"/><div className="bubble b2"/><div className="bubble b3"/><div className="eyebrow">ROUND {state.round}</div><h2>Get ready!</h2><Countdown deadline={state.deadline} /></section>}
-    {state.phase === "prompt" && <section><div className="eyebrow">ROUND {state.round} · {assigned.length === 1 ? "ONE QUESTION" : assigned.length === 2 ? "ANSWER BOTH" : "JOINED MID-ROUND"}</div><Countdown deadline={state.deadline} />{!assigned.length ? <><div className="bigIcon">👀</div><h3>You’re in!</h3><p>Vote this round. Your questions begin next round.</p></> : submitted ? <><div className="bigIcon">✦</div><h3>{assigned.length === 1 ? "Answer sent!" : "Both answers sent!"}</h3><p>Now prepare to defend your comedy honor.</p></> : <>{assigned.map((matchupIndex,i)=><div className="phonePrompt" key={matchupIndex}><span>YOUR QUESTION {i+1}</span><h3>{state.matchups[matchupIndex]?.prompt}</h3><textarea autoFocus={i===0} maxLength={100} value={answers[i]} onChange={e => { const next=[...answers]; next[i]=e.target.value; setAnswers(next); }} placeholder="Type something funny…"/><div className="count">{answers[i].length}/100</div></div>)}<button className="primary" disabled={answers.slice(0,assigned.length).some(a=>!a.trim())} onClick={onAnswer}>SEND {assigned.length === 1 ? "ANSWER" : "BOTH"} <span>→</span></button></>}</section>}
+    {state.phase === "countdown" && <RoundIntro state={state} />}
+    {state.phase === "prompt" && <section><div className="writingHeader"><div className="eyebrow">{assigned.length ? "WRITE YOUR ANSWER" : "JOINED MID-ROUND"}</div><Countdown deadline={state.deadline} /></div>{!assigned.length ? <><div className="bigIcon">👀</div><h3>You’re in!</h3><p>Vote this round. Your questions begin next round.</p></> : submitted ? <><div className="bigIcon">✦</div><h3>{"Answer sent!"}</h3><p>Now prepare to defend your comedy honor.</p></> : <>{assigned.map((matchupIndex,i)=><div className="phonePrompt" key={matchupIndex}>{state.round === 3 ? <FinalPromptDisplay prompt={state.matchups[matchupIndex]?.prompt ?? ""} callback={state.callback} compact /> : <h3>{state.matchups[matchupIndex]?.prompt}</h3>}
+      <label className="answerInputLabel" htmlFor={"answer-" + i}>Your punchline</label>
+      <textarea id={"answer-" + i} autoFocus={i===0} maxLength={100} value={answers[i]} onChange={e => { const next=[...answers]; next[i]=e.target.value; setAnswers(next); }} placeholder="A few words can do it…"/><div className="answerMeta"><details><summary>Need a nudge?</summary><p>{state.round === 3 ? "Use the challenge above. A short, surprising answer works." : "Picture the scene. Add one unexpected detail, then stop at the punchline."}</p></details><div className="count">{answers[i].length}/100</div></div></div>)}<button className="primary" disabled={!answers.slice(0,assigned.length).some(a=>a.trim())} onClick={onAnswer}>SEND {assigned.length === 2 && answers.every(a => a.trim()) ? "BOTH" : "ANSWER"} <span>→</span></button></>}</section>}
     {state.phase === "vote" && state.round === 3 && <FinalMedalVote state={state} me={me} onVote={onVote} />}
-    {state.phase === "vote" && state.round !== 3 && <section className="phoneVote"><div className="voteNow">{sittingOut ? "YOUR MATCHUP!" : "VOTE NOW!"}</div><div className="eyebrow">MATCHUP {state.activeQuestion + 1} OF {state.matchups.length} · 20 SECONDS</div><div className="voteTimer"><Countdown deadline={state.deadline} /></div><h2>{state.prompts[state.activeQuestion]}</h2>{sittingOut ? <><div className="bigIcon">⚔</div><h3>You’re in this matchup</h3><p>Sit this vote out and watch the host screen.</p></> : voted ? <><div className="bigIcon">✓</div><h3>Vote locked!</h3><p>Watch the host screen for the winner.</p></> : <div className="voteList">{state.answers.filter(a=>a.question===state.activeQuestion).map(a => <button key={a.id} onClick={()=>onVote(a.id)}>{a.text}</button>)}</div>}</section>}
+    {state.phase === "vote" && state.round !== 3 && <section className="phoneVote"><div className="voteNow">{sittingOut ? "YOUR MATCHUP!" : "VOTE NOW!"}</div><div className="eyebrow">MATCHUP {state.activeQuestion + 1} OF {state.matchups.length} · {VOTE_SECONDS} SECONDS</div><div className="voteTimer"><Countdown deadline={state.deadline} /></div><h2>{state.prompts[state.activeQuestion]}</h2>{sittingOut ? <><div className="bigIcon">⚔</div><h3>You’re in this matchup</h3><p>Sit this vote out and watch the host screen.</p></> : voted ? <><div className="bigIcon">✓</div><h3>Vote locked!</h3><p>Watch the host screen for the winner.</p></> : <div className="voteList">{state.answers.filter(a=>a.question===state.activeQuestion && a.playerId !== me && !a.house).map(a => <button key={a.id} onClick={()=>onVote(a.id)}>{a.text}</button>)}</div>}</section>}
     {(state.phase === "reveal" || state.phase === "scores" || state.phase === "final") && <section><div className="bigIcon">✦</div><h2>{state.phase === "final" ? "Amen to that!" : state.phase === "scores" ? "Score check!" : "Results are in"}</h2><p>Look up at the host screen.</p><div className="myScore">YOUR SCORE <b>{state.players.find(p=>p.id===me)?.score || 0}</b></div></section>}
     {status && <p className="status">{status}</p>}
     {state.phase === "vote-intro" && <VoteIntro announcer={state.announcer} compact />}
@@ -759,28 +785,55 @@ function FinalMedalVote({ state, me, onVote }: { state: GameState; me: string; o
   const myVotes = Object.entries(state.votes).filter(([key]) => key.startsWith(prefix));
   const rank = myVotes.length;
   const picked = new Set(myVotes.map(([,answer]) => answer));
-  const choices = state.answers.filter(a => a.question === state.activeQuestion && a.playerId !== me && !picked.has(a.id));
+  const choices = state.answers.filter(a => a.question === state.activeQuestion && a.playerId !== me && !a.house && !picked.has(a.id));
   if (!state.assignments[me]?.length) return <section><div className="bigIcon">👀</div><h2>Final round in progress</h2><p>You joined after it began. Watch the host screen for the winner.</p></section>;
-  return <section className="phoneVote finalMedalVote"><div className="voteNow">FINAL BLESSING!</div><div className="eyebrow">20 SECONDS · AWARD YOUR MEDALS</div><div className="voteTimer"><Countdown deadline={state.deadline} /></div><FinalPromptDisplay prompt={state.prompts[0]} compact />{rank >= medalNames.length ? <><div className="bigIcon">✓</div><h3>Medals locked!</h3><p>Look up for the grand reveal.</p></> : <><div className="medalPrompt">Choose your {medalNames[rank]}</div><div className="voteList medalList">{choices.map(a => <button key={a.id} onClick={() => onVote(a.id, rank)}>{a.text}</button>)}</div></>}</section>;
+  return <section className="phoneVote finalMedalVote"><div className="voteNow">FINAL BLESSING!</div><div className="eyebrow">{FINAL_VOTE_SECONDS} SECONDS · AWARD YOUR MEDALS</div><div className="voteTimer"><Countdown deadline={state.deadline} /></div><FinalPromptDisplay prompt={state.prompts[0]} callback={state.callback} compact />{rank >= medalNames.length || choices.length === 0 ? <><div className="bigIcon">✓</div><h3>Medals locked!</h3><p>Look up for the grand reveal.</p></> : <><div className="medalPrompt">Choose your {medalNames[rank]}</div><div className="voteList medalList">{choices.map(a => <button key={a.id} onClick={() => onVote(a.id, rank)}>{a.text}</button>)}</div></>}</section>;
 }
 
-function FinalPromptDisplay({ prompt, compact = false }: { prompt: string; compact?: boolean }) {
+function RoundIntro({ state, host = false }: { state: GameState; host?: boolean }) {
+  const title = ROUND_NAMES[state.round - 1];
+  return <section className={host ? "center roundIntro" : "roundIntro"}>
+    <div className="eyebrow">ROUND {state.round} OF 3</div>
+    <h2>{state.callback ? "Second Helping" : title}</h2>
+    {state.callback ? <>
+      <p>Write what happened right before the winning line.</p>
+      <blockquote>“{state.callback}”</blockquote>
+      {host && <p className="roundExample"><strong>Example:</strong> The slow cooker won a singing contest.<br />“I have several questions.”</p>}
+    </> : <p>{state.round === 1 ? "Give one prompt a punchline. This round is just for laughs."
+      : state.round === 2 ? "Write one answer, then vote for your favorite."
+      : "Try a new writing challenge, then give your favorite answers medals."}</p>}
+    <Countdown deadline={state.deadline} />
+  </section>;
+}
+
+function FinalPromptDisplay({ prompt, callback, compact = false }: { prompt: string; callback?: string; compact?: boolean }) {
+  if (callback && prompt.startsWith(CALLBACK_PREFIX)) {
+    return <div className={compact ? "finalPrompt compactPrompt callbackPrompt" : "finalPrompt callbackPrompt"}>
+      <span>Second Helping</span>
+      <p>{prompt.slice(CALLBACK_PREFIX.length)}</p>
+      <blockquote>“{callback}”</blockquote>
+    </div>;
+  }
   const split = prompt.indexOf(":");
-  const kind = split > -1 ? prompt.slice(0, split) : "FINAL LASH";
+  const kind = split > -1 ? prompt.slice(0, split) : "FINAL BLESSING";
   const challenge = split > -1 ? prompt.slice(split + 1).trim() : prompt;
-  if (kind === "WORD LASH") {
+  if (kind === "MAGIC WORD") {
     const wordSplit = challenge.lastIndexOf(":");
     const instruction = wordSplit > -1 ? challenge.slice(0, wordSplit) : challenge;
     const word = wordSplit > -1 ? challenge.slice(wordSplit + 1).trim() : "SURPRISE";
     return <div className={`finalPrompt wordLash ${compact ? "compactPrompt" : ""}`}><span>{kind}</span><p>{instruction}</p><strong>{word}</strong></div>;
   }
-  if (kind === "ACRO LASH") {
+  if (kind === "SECRET INITIALS") {
     const letters = (challenge.match(/[A-Z](?=\.|$)/g) || ["F","U","N"]);
     return <div className={`finalPrompt acroLash ${compact ? "compactPrompt" : ""}`}><span>{kind}</span><p>Invent the funniest meaning for:</p><div>{letters.map((letter,i)=><b key={i}>{letter}</b>)}</div></div>;
   }
-  const sceneIcons = ["🐿️","🐕","👽","🦸","🏴‍☠️","🤖","🦖","🛶"];
-  const icon = sceneIcons[prompt.length % sceneIcons.length];
-  return <div className={`finalPrompt comicLash ${compact ? "compactPrompt" : ""}`}><span>{kind}</span><div className="comicPanel"><i>{icon}</i><p>{challenge.replace(/____\.?$/, "")}</p><b>?</b></div></div>;
+  const scenes: [RegExp, string][] = [
+    [/Noah|ark/i, "🛶"], [/squirrel/i, "🐿️"], [/dog/i, "🐕"], [/alien/i, "👽"],
+    [/superhero/i, "🦸"], [/pirate/i, "🏴‍☠️"], [/robot/i, "🤖"], [/dinosaur/i, "🦖"],
+    [/Jonah/i, "🐟"], [/Daniel/i, "🦁"], [/Moses/i, "🏜️"], [/David/i, "🪨"],
+  ];
+  const icon = scenes.find(([pattern]) => pattern.test(challenge))?.[1] ?? "💬";
+  return <div className={`finalPrompt comicLash ${compact ? "compactPrompt" : ""}`}><span>{kind}</span><div className="comicPanel"><i aria-hidden="true">{icon}</i><p>{challenge.replace(/____\.?$/, "")}</p><b>?</b></div></div>;
 }
 
 function VoteTokens({ state, answerId }: { state: GameState; answerId: string }) {
@@ -793,6 +846,37 @@ function MedalWave({ ranks }: { ranks: number[] }) {
   return <div className="medalWave" aria-label={`${ranks.length} medals`}>{[...ranks].sort((a,b)=>b-a).map((rank,i)=><i key={`${rank}-${i}`} style={{animationDelay:`${(2-rank)*.8+i*.08}s`}}>{medals[rank]}</i>)}</div>;
 }
 
+function RoundProgress({ round }: { round: number }) {
+  return <ol className="roundProgress" aria-label="Game progress">
+    {ROUND_NAMES.map((label, index) =>
+      <li key={label} aria-current={round === index + 1 ? "step" : undefined} data-complete={round > index + 1}>
+        <span aria-hidden="true">{index + 1}</span>{label}
+      </li>)}
+  </ol>;
+}
+
+function RevealControls({ held, onHold, onNext }: { held: boolean; onHold: () => void; onNext: () => void }) {
+  return <div className="actions"><button className="secondary light" onClick={onNext}>CONTINUE</button>{held ? <span>Reveal held</span> : <button className="secondary light" onClick={onHold}>HOLD REVEAL</button>}</div>;
+}
+
+function isSharedVote(state: GameState) {
+  return state.round === 2 && state.matchups.length === 1 && state.matchups[0].playerIds.length === 3;
+}
+
+function eligibleVoters(state: GameState) {
+  const matchup = state.matchups[state.activeQuestion];
+  return state.players.filter(player => isSharedVote(state)
+    ? state.answers.some(answer => answer.question === state.activeQuestion && !answer.house && answer.playerId !== player.id)
+    : !matchup?.playerIds.includes(player.id));
+}
+
+function availableMedals(state: GameState, playerId: string) {
+  if (!state.assignments[playerId]?.length) return 0;
+  const finalists = state.players.filter(player => state.assignments[player.id]?.length).length;
+  const choices = state.answers.filter(answer => answer.question === state.activeQuestion && !answer.house && answer.playerId !== playerId).length;
+  return Math.min(finalists <= 4 ? 2 : 3, choices);
+}
+
 function votePercent(state: GameState, answerId: string) {
   const answers = state.answers.filter(a => a.question === state.activeQuestion);
   const total = Object.values(state.votes).filter(id => answers.some(a => a.id === id)).length;
@@ -803,7 +887,7 @@ function isUnanimous(state: GameState) {
   if (state.round === 3) return false;
   const answers = state.answers.filter(a => a.question === state.activeQuestion);
   const total = Object.values(state.votes).filter(id => answers.some(a => a.id === id)).length;
-  return total > 0 && answers.some(a => Object.values(state.votes).filter(id => id === a.id).length === total);
+  return total > 1 && answers.some(a => Object.values(state.votes).filter(id => id === a.id).length === total);
 }
 
 function Countdown({ deadline }: { deadline?: number }) {

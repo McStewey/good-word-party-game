@@ -1,7 +1,7 @@
 import { defineConfig } from "vite";
 import react from "@vitejs/plugin-react";
 
-const release = "20260907-20";
+const release = "20261201-3";
 
 export default defineConfig({
   root: "pages",
