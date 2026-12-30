@@ -1,3 +1,4 @@
+import { fixupConfigRules } from "@eslint/compat";
 import { defineConfig, globalIgnores } from "eslint/config";
 import eslint from "@eslint/js";
 import next from "@next/eslint-plugin-next";
@@ -8,7 +9,8 @@ import globals from "globals";
 import tseslint from "typescript-eslint";
 
 const eslintConfig = defineConfig([
-  globalIgnores([
+  globalIgnores([".cloudflare/output/**",
+    "pages-dist/**",
     ".next/**",
     "dist/**",
     "out/**",
@@ -38,4 +40,4 @@ const eslintConfig = defineConfig([
   },
 ]);
 
-export default eslintConfig;
+export default fixupConfigRules(eslintConfig);

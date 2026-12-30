@@ -8,8 +8,16 @@ type Matchup = { id: string; prompt: string; playerIds: string[] };
 type Announcer = { name: string; icon: string; line: string };
 type Phase = "home" | "lobby" | "countdown" | "prompt" | "vote-intro" | "vote" | "reveal" | "scores" | "final";
 type GameState = { phase: Phase; room: string; players: Player[]; round: number; prompts: string[]; promptHistory: string[]; matchups: Matchup[]; assignments: Record<string, number[]>; questionCount: 1 | 2; activeQuestion: number; answers: Answer[]; votes: Record<string, string>; lastPoints: Record<string, number>; lastMedals?: Record<string, number[]>; announcer?: Announcer; deadline?: number };
-type PeerConnection = { peer: string; open: boolean; send: (data: unknown) => void; on: (event: string, cb: (data?: any) => void) => void; close: () => void };
-type PeerInstance = { id: string; on: (event: string, cb: (data?: any) => void) => void; connect: (id: string) => PeerConnection; destroy: () => void };
+type PeerMessage =
+  | { type: "join"; playerId: string; name: string }
+  | { type: "answer"; playerId: string; texts: string[] }
+  | { type: "vote"; playerId: string; rank?: number; choice: string }
+  | { type: "state"; state: Partial<GameState> }
+  | { type: "answer-accepted" }
+  | { type: "vote-accepted"; final?: boolean }
+  | { type: "vote-error" | "answer-error" | "join-error"; message: string };
+type PeerConnection = { peer: string; open: boolean; send: (data: unknown) => void; on: (event: string, cb: (data: PeerMessage) => void) => void; close: () => void };
+type PeerInstance = { id: string; on: (event: string, cb: (data: PeerConnection) => void) => void; connect: (id: string) => PeerConnection; destroy: () => void };
 
 declare global { interface Window { Peer: new (id?: string, options?: Record<string, unknown>) => PeerInstance } }
 
@@ -337,7 +345,7 @@ const clean = (value: string, max = 80) => value.replace(/[<>]/g, "").trim().sli
 const makeRoom = () => Array.from({ length: 6 }, () => "ABCDEFGHJKLMNPQRSTUVWXYZ23456789"[Math.floor(Math.random() * 32)]).join("");
 const peerId = (room: string) => `amen-party-${room.toLowerCase()}`;
 
-function normalizeState(raw: any): GameState {
+function normalizeState(raw: Partial<GameState>): GameState {
   const players: Player[] = Array.isArray(raw?.players) ? raw.players : [];
   const prompts: string[] = Array.isArray(raw?.prompts) ? raw.prompts.filter(Boolean) : [];
   const questionCount: 1 | 2 = raw?.questionCount === 1 ? 1 : 2;
@@ -389,7 +397,12 @@ export default function Home() {
     if (typeof window !== "undefined" && !savedId) window.localStorage.setItem("good-word-player-id", playerId.current);
   }
   useEffect(() => { stateRef.current = state; }, [state]);
-  useEffect(() => { if (state.phase === "prompt") { setAnswers(["", ""]); setSubmitted(false); setStatus(""); } }, [state.phase, state.round]);
+  const promptKey = state.phase === "prompt" ? state.round : null;
+  const [lastPrompt, setLastPrompt] = useState(promptKey);
+  if (lastPrompt !== promptKey) {
+    setLastPrompt(promptKey);
+    if (promptKey !== null) { setAnswers(["", ""]); setSubmitted(false); setStatus(""); }
+  }
   useEffect(() => {
     if (mode !== "host" || state.phase !== "countdown" || !state.deadline) return;
     const timer = window.setTimeout(() => broadcast({ ...stateRef.current, phase: "prompt", deadline: Date.now() + (stateRef.current.round === 3 ? 45000 : 80000) }), Math.max(0, state.deadline - Date.now()));
@@ -454,14 +467,14 @@ export default function Home() {
       });
       peer.on("connection", (conn: PeerConnection) => {
         conn.on("open", () => conn.send({ type: "state", state: stateRef.current }));
-        conn.on("data", (raw: any) => handleHostMessage(conn, raw));
+        conn.on("data", (raw: PeerMessage) => handleHostMessage(conn, raw));
         conn.on("close", () => connections.current.forEach((saved, key) => { if (saved === conn) connections.current.delete(key); }));
       });
       peer.on("error", () => setStatus("That room could not open. Please try again."));
     } catch { setStatus("Multiplayer could not start. Check your connection and try again."); }
   }
 
-  function handleHostMessage(conn: PeerConnection, msg: any) {
+  function handleHostMessage(conn: PeerConnection, msg: PeerMessage) {
     const current = stateRef.current;
     if (msg.type === "join") {
       const playerName = clean(msg.name, 18);
@@ -548,7 +561,7 @@ export default function Home() {
           conn.send({ type: "join", playerId: playerId.current, name: playerName, version: GAME_VERSION });
           setMode("player"); setStatus(reconnecting ? "Back in the game!" : "");
         });
-        conn.on("data", (msg: any) => {
+        conn.on("data", (msg: PeerMessage) => {
           if (msg.type === "state") { const safe = normalizeState(msg.state); stateRef.current = safe; setState(safe); setSubmitted(safe.answers.some((a: Answer) => a.playerId === playerId.current)); setVoted(Boolean(safe.votes[`${playerId.current}:${safe.round}:${safe.activeQuestion}`])); setStatus(""); }
           if (msg.type === "answer-accepted") { setSubmitted(true); setStatus(""); }
           if (msg.type === "answer-error") { setSubmitted(false); setStatus(msg.message); }
@@ -563,7 +576,7 @@ export default function Home() {
         window.setTimeout(() => {
           if (!conn.open && peerRef.current === peer) {
             connecting.current = false; reconnectAttempts.current += 1;
-            reconnecting ? scheduleReconnect() : setStatus("Room not found. Check the code and try again.");
+            if (reconnecting) scheduleReconnect(); else setStatus("Room not found. Check the code and try again.");
           }
         }, 7000);
       });
@@ -594,7 +607,7 @@ export default function Home() {
       peer.on("open", () => {
         const conn = peer.connect(peerId(room));
         conn.on("open", () => { connections.current.set("host", conn); conn.send({ type: "join", playerId: playerId.current, name: playerName, version: GAME_VERSION }); setMode("player"); setStatus(""); });
-        conn.on("data", (msg: any) => {
+        conn.on("data", (msg: PeerMessage) => {
           if (msg.type === "state") { const safe = normalizeState(msg.state); stateRef.current = safe; setState(safe); setSubmitted(safe.answers.some((a: Answer) => a.playerId === playerId.current)); setVoted(Boolean(safe.votes[`${playerId.current}:${safe.round}:${safe.activeQuestion}`])); setStatus(""); }
           if (msg.type === "answer-accepted") { setSubmitted(true); setStatus(""); }
           if (msg.type === "answer-error") { setSubmitted(false); setStatus(msg.message); }
@@ -681,7 +694,7 @@ export default function Home() {
   }
   function continueAfterScores() {
     const current = stateRef.current;
-    current.round >= 3 ? broadcast({ ...current, phase: "final" }) : startRound(current);
+    if (current.round >= 3) broadcast({ ...current, phase: "final" }); else startRound(current);
   }
   function submitAnswer() { const conn = connections.current.get("host"); const count = state.assignments[playerId.current]?.length || 0; const required = answers.slice(0, count); if (!conn?.open || !count || required.some(a => !a.trim())) { setStatus(`Please answer ${count === 1 ? "the question" : "both questions"}.`); return; } setStatus("Sending answers…"); conn.send({ type: "answer", playerId: playerId.current, texts: required }); }
   function submitVote(choice: string, rank?: number) { const conn = connections.current.get("host"); if (!conn?.open || (voted && state.round !== 3)) return; setStatus("Recording vote…"); conn.send({ type: "vote", playerId: playerId.current, choice, rank }); }
@@ -700,7 +713,7 @@ export default function Home() {
       <h1><span>THE</span> GOOD WORD<br/><em>GAME SHOW!</em></h1>
       <p className="lede">A hilarious, wholesome battle of wit for youth groups, small groups, and anyone who knows the potluck is the real main event.</p>
       {screen === "landing" ? <div className="actions"><button className="primary" onClick={hostGame}>HOST A GAME <span>→</span></button><button className="secondary" onClick={() => setScreen("join")}>JOIN A ROOM</button></div> :
-      <div className="joinCard"><label>ROOM CODE<input autoFocus value={roomInput} onChange={e => setRoomInput(e.target.value.toUpperCase().replace(/[^A-Z0-9]/g, "").slice(0,6))} placeholder="ABC123" /></label><label>YOUR NAME<input value={name} onChange={e => setName(e.target.value.slice(0,18))} placeholder="Esther" onKeyDown={e => e.key === "Enter" && joinGame()} /></label><button className="primary" onClick={joinGame}>LET’S GO <span>→</span></button><button className="back" onClick={() => setScreen("landing")}>← Back</button></div>}
+      <div className="joinCard"><label>ROOM CODE<input value={roomInput} onChange={e => setRoomInput(e.target.value.toUpperCase().replace(/[^A-Z0-9]/g, "").slice(0,6))} placeholder="ABC123" /></label><label>YOUR NAME<input value={name} onChange={e => setName(e.target.value.slice(0,18))} placeholder="Esther" onKeyDown={e => e.key === "Enter" && joinGame()} /></label><button className="primary" onClick={joinGame}>LET’S GO <span>→</span></button><button className="back" onClick={() => setScreen("landing")}>← Back</button></div>}
       {status && <p className="status" role="alert">{status}</p>}
     </section>
     <div className="promptCard"><span>TONIGHT’S PROMPT</span><p>“The disciples’ group chat was definitely called…”</p><div className="fakeAnswer">Bread &amp; Besties <b>+300</b></div></div>
@@ -708,7 +721,7 @@ export default function Home() {
   </main>;
 }
 
-function HostView({ state, players, status, onStart, onVote, onNext, onContinue }: { state: GameState; players: Player[]; status: string; onStart: () => void; onVote: () => void; onNext: () => void; onContinue: () => void }) {
+function HostView({ state, players, status, onStart, onVote }: { state: GameState; players: Player[]; status: string; onStart: () => void; onVote: () => void; onNext: () => void; onContinue: () => void }) {
   const activeMatchup = state.matchups[state.activeQuestion];
   const outsideVoters = state.players.filter(p => !activeMatchup?.playerIds.includes(p.id));
   const finalistCount = state.players.filter(p => state.assignments[p.id]?.length).length;
@@ -734,7 +747,7 @@ function PlayerView({ state, me, answers, setAnswers, submitted, voted, onAnswer
   return <main className="phone"><header><div className="brand"><span className="spark">✦</span> GOOD WORD</div><span>{myName}</span></header>
     {state.phase === "lobby" && <section><div className="bigIcon">✓</div><h2>You’re in!</h2><p>Look up at the host screen. The game will begin soon.</p><div className="miniPlayers">{state.players.map((p,i) => <span key={p.id}>{BIBLE_BADGES[i%BIBLE_BADGES.length]} {p.name}</span>)}</div></section>}
     {state.phase === "countdown" && <section className="bubblyTransition"><div className="bubble b1"/><div className="bubble b2"/><div className="bubble b3"/><div className="eyebrow">ROUND {state.round}</div><h2>Get ready!</h2><Countdown deadline={state.deadline} /></section>}
-    {state.phase === "prompt" && <section><div className="eyebrow">ROUND {state.round} · {assigned.length === 1 ? "ONE QUESTION" : assigned.length === 2 ? "ANSWER BOTH" : "JOINED MID-ROUND"}</div><Countdown deadline={state.deadline} />{!assigned.length ? <><div className="bigIcon">👀</div><h3>You’re in!</h3><p>Vote this round. Your questions begin next round.</p></> : submitted ? <><div className="bigIcon">✦</div><h3>{assigned.length === 1 ? "Answer sent!" : "Both answers sent!"}</h3><p>Now prepare to defend your comedy honor.</p></> : <>{assigned.map((matchupIndex,i)=><div className="phonePrompt" key={matchupIndex}><span>YOUR QUESTION {i+1}</span><h3>{state.matchups[matchupIndex]?.prompt}</h3><textarea autoFocus={i===0} maxLength={100} value={answers[i]} onChange={e => { const next=[...answers]; next[i]=e.target.value; setAnswers(next); }} placeholder="Type something funny…"/><div className="count">{answers[i].length}/100</div></div>)}<button className="primary" disabled={answers.slice(0,assigned.length).some(a=>!a.trim())} onClick={onAnswer}>SEND {assigned.length === 1 ? "ANSWER" : "BOTH"} <span>→</span></button></>}</section>}
+    {state.phase === "prompt" && <section><div className="eyebrow">ROUND {state.round} · {assigned.length === 1 ? "ONE QUESTION" : assigned.length === 2 ? "ANSWER BOTH" : "JOINED MID-ROUND"}</div><Countdown deadline={state.deadline} />{!assigned.length ? <><div className="bigIcon">👀</div><h3>You’re in!</h3><p>Vote this round. Your questions begin next round.</p></> : submitted ? <><div className="bigIcon">✦</div><h3>{assigned.length === 1 ? "Answer sent!" : "Both answers sent!"}</h3><p>Now prepare to defend your comedy honor.</p></> : <>{assigned.map((matchupIndex,i)=><div className="phonePrompt" key={matchupIndex}><span>YOUR QUESTION {i+1}</span><h3>{state.matchups[matchupIndex]?.prompt}</h3><textarea maxLength={100} value={answers[i]} onChange={e => { const next=[...answers]; next[i]=e.target.value; setAnswers(next); }} placeholder="Type something funny…"/><div className="count">{answers[i].length}/100</div></div>)}<button className="primary" disabled={answers.slice(0,assigned.length).some(a=>!a.trim())} onClick={onAnswer}>SEND {assigned.length === 1 ? "ANSWER" : "BOTH"} <span>→</span></button></>}</section>}
     {state.phase === "vote" && state.round === 3 && <FinalMedalVote state={state} me={me} onVote={onVote} />}
     {state.phase === "vote" && state.round !== 3 && <section className="phoneVote"><div className="voteNow">{sittingOut ? "YOUR MATCHUP!" : "VOTE NOW!"}</div><div className="eyebrow">MATCHUP {state.activeQuestion + 1} OF {state.matchups.length} · 20 SECONDS</div><div className="voteTimer"><Countdown deadline={state.deadline} /></div><h2>{state.prompts[state.activeQuestion]}</h2>{sittingOut ? <><div className="bigIcon">⚔</div><h3>You’re in this matchup</h3><p>Sit this vote out and watch the host screen.</p></> : voted ? <><div className="bigIcon">✓</div><h3>Vote locked!</h3><p>Watch the host screen for the winner.</p></> : <div className="voteList">{state.answers.filter(a=>a.question===state.activeQuestion).map(a => <button key={a.id} onClick={()=>onVote(a.id)}>{a.text}</button>)}</div>}</section>}
     {(state.phase === "reveal" || state.phase === "scores" || state.phase === "final") && <section><div className="bigIcon">✦</div><h2>{state.phase === "final" ? "Amen to that!" : state.phase === "scores" ? "Score check!" : "Results are in"}</h2><p>Look up at the host screen.</p><div className="myScore">YOUR SCORE <b>{state.players.find(p=>p.id===me)?.score || 0}</b></div></section>}
@@ -748,7 +761,7 @@ function VoteIntro({ announcer, compact = false }: { announcer?: Announcer; comp
   return <section className={`center voteIntro ${compact ? "compact" : ""}`}>
     <div className="transitionRays"/><div className="swoosh sw1">WHOOOSH!</div><div className="swoosh sw2">POP!</div><div className="voteBubble vb1"/><div className="voteBubble vb2"/><div className="voteStar">★</div>
     <div className="announcerCharacter" aria-label={`${character.name} announces voting`}><div className="characterHalo"/><div className="characterFace">{character.icon}</div><b>{character.name}</b></div>
-    <div className="speechBubble"><span>IT'S TIME TO</span><h2>VOTE!</h2><p>{character.line}</p></div>
+    <div className="speechBubble"><span>IT&apos;S TIME TO</span><h2>VOTE!</h2><p>{character.line}</p></div>
   </section>;
 }
 
@@ -813,9 +826,13 @@ function Countdown({ deadline }: { deadline?: number }) {
 }
 
 function AnimatedNumber({ value, delay = 0 }: { value: number; delay?: number }) {
+  return <NumberAnimation key={value + ":" + delay} value={value} delay={delay} />;
+}
+
+function NumberAnimation({ value, delay }: { value: number; delay: number }) {
   const [shown, setShown] = useState(0);
   useEffect(() => {
-    setShown(0);
+
     let frame = 0;
     const startTimer = window.setTimeout(() => {
       const started = performance.now();

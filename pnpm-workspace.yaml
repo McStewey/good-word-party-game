@@ -1,4 +1,11 @@
 allowBuilds:
-  esbuild: set this to true or false
-  sharp: set this to true or false
-  workerd: set this to true or false
+  esbuild: false
+  sharp: false
+  workerd: false
+
+overrides:
+  'satori@0.33.5>fflate': 0.7.5
+  'semver@>=6.0.0 <6.3.2': 6.3.2
+  'fast-uri@>=3.0.0 <3.1.9': 3.1.9
+  'terser@>=5.0.0 <5.51.3': 5.51.4
+  'source-map-js@>=1.0.0 <1.2.2': 1.2.2
